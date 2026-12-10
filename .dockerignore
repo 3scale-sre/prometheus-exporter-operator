@@ -1,0 +1,9 @@
+bin/
+config/
+docs/
+examples/
+img/
+test/
+prometheus-rules/
+kubeconfig
+coverprofile.out

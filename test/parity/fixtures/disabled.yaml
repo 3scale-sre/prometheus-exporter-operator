@@ -1,0 +1,15 @@
+# Both optional objects disabled: the operator must prune ServiceMonitor and
+# GrafanaDashboard and keep only Deployment and Service.
+apiVersion: monitoring.3scale.net/v1alpha1
+kind: PrometheusExporter
+metadata:
+  name: example-disabled
+  namespace: default
+  annotations:
+    parity.testdata/exporters: "*"
+spec:
+  type: memcached
+  serviceMonitor:
+    enabled: false
+  grafanaDashboard:
+    enabled: false

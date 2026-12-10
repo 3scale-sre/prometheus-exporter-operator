@@ -1,0 +1,26 @@
+# Copy of the live pro-base cloudwatch CR (platform repo), minus the Argo CD
+# annotations: the shape actually running in production, tolerations included.
+apiVersion: monitoring.3scale.net/v1alpha1
+kind: PrometheusExporter
+metadata:
+  name: pro-base-cw
+  namespace: prometheus-exporter
+spec:
+  awsCredentialsSecretName: pro-base-monitoring-iamuser-cw
+  configurationConfigmapName: pro-base-cw-configuration
+  grafanaDashboard:
+    apiVersion: v1beta1
+    label:
+      key: dashboards
+      value: grafana
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1024Mi
+    requests:
+      cpu: 200m
+      memory: 512Mi
+  tolerations:
+    - key: kubernetes.io/arch
+      value: arm64
+  type: cloudwatch

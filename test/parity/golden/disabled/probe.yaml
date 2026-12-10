@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-exporter-probe-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: probe
+    app: prometheus-exporter-probe-example-disabled
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-exporter-probe-example-disabled
+  template:
+    metadata:
+      labels:
+        prometheus_exporter: example-disabled
+        prometheus_exporter_type: probe
+        app: prometheus-exporter-probe-example-disabled
+    spec:
+      containers:
+      - name: prometheus-exporter-probe-example-disabled
+        image: quay.io/prometheus/blackbox-exporter:v0.25.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 9115
+          protocol: TCP
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 15
+          successThreshold: 1
+          failureThreshold: 5
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 30
+          successThreshold: 1
+          failureThreshold: 5
+        resources:
+          limits:
+            cpu: 250m
+            memory: 64Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        args:
+        - --config.file=/etc/blackbox_exporter/config.yml
+        - --log.level=debug
+        volumeMounts:
+        - mountPath: /etc/blackbox_exporter
+          name: config-volume
+          readOnly: true
+      volumes:
+      - name: config-volume
+        configMap:
+          name: prometheus-exporter-probe-example-disabled
+          items:
+          - key: config.yml
+            path: config.yml
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-exporter-probe-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: probe
+    app: prometheus-exporter-probe-example-disabled
+spec:
+  ports:
+  - name: metrics
+    port: 9115
+    targetPort: 9115
+  selector:
+    app: prometheus-exporter-probe-example-disabled
+  type: ClusterIP

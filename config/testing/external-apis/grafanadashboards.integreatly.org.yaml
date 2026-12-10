@@ -1,5 +1,8 @@
 ---
-apiVersion: apiextensions.k8s.io/v1beta1
+# Minimal stand-in for the grafana-operator v4 GrafanaDashboard CRD, so the e2e
+# suite can run without the real operator. The schema is permissive on purpose:
+# this operator only ever sets metadata.labels and spec.json.
+apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   name: grafanadashboards.integreatly.org
@@ -11,34 +14,13 @@ spec:
     plural: grafanadashboards
     singular: grafanadashboard
   scope: Namespaced
-  subresources:
-    status: {}
-  version: v1alpha1
-  validation:
-    openAPIV3Schema:
-      properties:
-        spec:
-          properties:
-            customFolderName:
-              description: Folder name that this dashboard will be assigned to.
-              type: string
-            datasources:
-              items:
-                description: Input datasources to resolve before importing
-                type: object
-              type: array
-            json:
-              type: string
-            jsonnet:
-              description: Jsonnet source. Has access to grafonnet.
-              type: string
-            name:
-              type: string
-            plugins:
-              items:
-                description: Grafana Plugin Object
-                type: object
-              type: array
-            url:
-              description: URL to dashboard json
-              type: string
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      schema:
+        openAPIV3Schema:
+          type: object
+          x-kubernetes-preserve-unknown-fields: true

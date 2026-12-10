@@ -1,0 +1,64 @@
+# Every field of the CR spec set, plus every per-type custom field. Exercises
+# the override path of the defaults table for all exporter types. Values are
+# deliberately distinguishable from every default in roles/*/exporters/*/vars.yml.
+apiVersion: monitoring.3scale.net/v1alpha1
+kind: PrometheusExporter
+metadata:
+  name: example-full
+  namespace: default
+  annotations:
+    parity.testdata/exporters: "*"
+spec:
+  type: memcached
+  serviceMonitor:
+    enabled: true
+    interval: 45s
+  grafanaDashboard:
+    enabled: true
+    label:
+      key: dashboards
+      value: grafana
+    apiVersion: v1beta1
+  extraLabel:
+    key: tier
+    value: frontend
+  image:
+    name: custom/exporter
+    version: v9.9.9
+  port: 9999
+  livenessProbe:
+    timeoutSeconds: 10
+    periodSeconds: 20
+    successThreshold: 2
+    failureThreshold: 7
+  readinessProbe:
+    timeoutSeconds: 11
+    periodSeconds: 21
+    successThreshold: 3
+    failureThreshold: 8
+  nodeSelector:
+    node: test
+  resources:
+    requests:
+      cpu: 75m
+      memory: 64Mi
+    limits:
+      cpu: 150m
+      memory: 128Mi
+  tolerations:
+    - key: kubernetes.io/arch
+      value: amd64
+      effect: NoSchedule
+  dbHost: db.example
+  dbPort: 1234
+  dbCheckKeys: "queue:one,queue:two"
+  dbConnectionStringSecretName: custom-db-secret
+  awsCredentialsSecretName: custom-aws-secret
+  configurationConfigmapName: custom-config
+  configurationSecretName: custom-config-secret
+  sendgridCredentialsSecretName: custom-sendgrid-secret
+  sendgridAccumulatedMetrics: false
+  sendgridLocation: Europe/Madrid
+  sendgridTimeOffset: 3600
+  logLevel: info
+  probeTargetLabel: target

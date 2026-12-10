@@ -6,7 +6,7 @@ VERSION ?= 0.9.2
 
 # CHANNELS define the bundle channels used in the bundle.
 # Add a new line here if you would like to change its default config. (E.g CHANNELS = "candidate,fast,stable")
-# To re-generate a bundle for other specific channels without changing the standard setup, you can:
+# To re-generate a bundle for another specific channels without changing the standard setup, you can:
 # - use the CHANNELS as arg of the bundle target (e.g make bundle CHANNELS=candidate,fast,stable)
 # - use environment variables to overwrite this value (e.g export CHANNELS="candidate,fast,stable")
 ifneq ($(origin CHANNELS), undefined)
@@ -25,9 +25,6 @@ BUNDLE_METADATA_OPTS ?= $(BUNDLE_CHANNELS) $(BUNDLE_DEFAULT_CHANNEL)
 
 # IMAGE_TAG_BASE defines the docker.io namespace and part of the image name for remote images.
 # This variable is used to construct full image tags for bundle and catalog images.
-#
-# For example, running 'make bundle-build bundle-push catalog-build catalog-push' will build and push both
-# 3scale.net/prometheus-exporter-operator-bundle:$VERSION and 3scale.net/prometheus-exporter-operator-catalog:$VERSION.
 IMAGE_TAG_BASE ?= quay.io/3scale-sre/prometheus-exporter-operator
 
 # BUNDLE_IMG defines the image:tag used for the bundle.
@@ -56,8 +53,18 @@ CONTAINER_RUNTIME ?= docker
 CONTAINER_CTX = .
 CONTAINER_FILE = "Dockerfile"
 
+# Platforms built by the release targets
+PLATFORMS ?= linux/arm64,linux/amd64
+
+OS := $(shell uname -s | tr '[:upper:]' '[:lower:]')
+ARCH := $(shell uname -m | sed 's/x86_64/amd64/' | sed 's/aarch64/arm64/')
+
+# Setting SHELL to bash allows bash commands to be executed by recipes.
+SHELL = /usr/bin/env bash -o pipefail
+.SHELLFLAGS = -ec
+
 .PHONY: all
-all: container-build
+all: build
 
 ##@ General
 
@@ -65,126 +72,80 @@ all: container-build
 # beneath their categories. The categories are represented by '##@' and the
 # target descriptions by '##'. The awk commands is responsible for reading the
 # entire set of makefiles included in this invocation, looking for lines of the
-# file as xyz: ## something, and then pretty-format the target and help. Then,
-# if there's a line with ##@ something, that gets pretty-printed as a category.
-# More info on the usage of ANSI control characters for terminal formatting:
-# https://en.wikipedia.org/wiki/ANSI_escape_code#SGR_parameters
-# More info on the awk command:
-# http://linuxcommand.org/lc3_adv_awk.php
-
+# file as xyz: ## something, and pretty-format the target description.
 .PHONY: help
 help: ## Display this help.
-	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
+
+##@ Development
+
+.PHONY: fmt
+fmt: ## Run go fmt against code.
+	go fmt ./...
+
+.PHONY: vet
+vet: ## Run go vet against code.
+	go vet ./...
+
+.PHONY: lint
+lint: golangci-lint ## Run golangci-lint linter.
+	$(GOLANGCI_LINT) run
+
+.PHONY: test
+test: manifests generate fmt vet ## Run the unit and parity tests.
+	go test ./... -race -coverprofile coverprofile.out
+
+.PHONY: manifests
+manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects.
+	$(CONTROLLER_GEN) rbac:roleName=manager-role paths="./internal/controller/..." output:rbac:artifacts:config=config/rbac
+	$(CONTROLLER_GEN) crd paths="./api/..." output:crd:artifacts:config=config/crd/bases
+
+.PHONY: generate
+generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.
+	$(CONTROLLER_GEN) object:headerFile="hack/boilerplate.go.txt" paths="./..."
+
+.PHONY: update-generated
+update-generated: ## Regenerate all tracked, source-derived outputs.
+	$(MAKE) generate manifests
+	$(MAKE) fmt
+
+.PHONY: verify-generated
+verify-generated: update-generated ## Fail if tracked files differ from HEAD or non-ignored new files remain.
+	@if ! git diff --exit-code HEAD -- || ! git diff --cached --exit-code HEAD -- || [ -n "$$(git ls-files --others --exclude-standard)" ]; then \
+		echo "Generated source is out of date. Run make update-generated and commit the results."; \
+		git status --short; \
+		exit 1; \
+	fi
 
 ##@ Build
 
+.PHONY: build
+build: generate fmt vet ## Build manager binary.
+	go build -o bin/manager cmd/main.go
+
+.PHONY: run
+run: manifests generate fmt vet ## Run a controller from your host.
+	go run ./cmd/main.go
+
 .PHONY: container-build
-container-build: ## Build container  with the manager.
-	${CONTAINER_RUNTIME} buildx build \
-		--platform linux/arm64,linux/amd64 \
+container-build: ## Build the manager container image for the local platform.
+	${CONTAINER_RUNTIME} buildx build --load \
 		--tag $(IMG) --file $(CONTAINER_FILE) $(CONTAINER_CTX)
 
 .PHONY: container-push
-container-push: ## Push container image with the manager.
+container-push: ## Build and push the manager container image for all platforms.
 	${CONTAINER_RUNTIME} buildx build --push \
-		--platform linux/arm64,linux/amd64 \
+		--platform $(PLATFORMS) \
 		--tag $(IMG) --file $(CONTAINER_FILE) $(CONTAINER_CTX)
 
 .PHONY: container-image
 container-image: ## Outputs the container image name and tag.
 	@echo $(IMG)
 
-##@ Dependencies
-
-.PHONY: ansible-operator
-ANSIBLE_OPERATOR = $(shell pwd)/bin/ansible-operator
-ansible-operator: ## Download ansible-operator locally if necessary, preferring the $(pwd)/bin path over global if both exist.
-ifeq (,$(wildcard $(ANSIBLE_OPERATOR)))
-ifeq (,$(shell which ansible-operator 2>/dev/null))
-	@{ \
-	set -e ;\
-	mkdir -p $(dir $(ANSIBLE_OPERATOR)) ;\
-	curl -sSLo $(ANSIBLE_OPERATOR) https://github.com/operator-framework/operator-sdk/releases/download/v1.24.0/ansible-operator_$(OS)_$(ARCH) ;\
-	chmod +x $(ANSIBLE_OPERATOR) ;\
-	}
-else
-ANSIBLE_OPERATOR = $(shell which ansible-operator)
-endif
-endif
-
-.PHONY: kustomize
-KUSTOMIZE = $(shell pwd)/bin/kustomize
-kustomize: ## Download kustomize locally if necessary.
-ifeq (,$(wildcard $(KUSTOMIZE)))
-ifeq (,$(shell which kustomize 2>/dev/null))
-	@{ \
-	set -e ;\
-	mkdir -p $(dir $(KUSTOMIZE)) ;\
-	curl -sSLo - https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v4.5.5/kustomize_v4.5.5_$(OS)_$(ARCH).tar.gz | \
-	tar xzf - -C bin/ ;\
-	}
-else
-KUSTOMIZE = $(shell which kustomize)
-endif
-endif
-
-.PHONY: opm
-OPM = ./bin/opm
-opm: ## Download opm locally if necessary.
-ifeq (,$(wildcard $(OPM)))
-ifeq (,$(shell which opm 2>/dev/null))
-	@{ \
-	set -e ;\
-	mkdir -p $(dir $(OPM)) ;\
-	curl -sSLo $(OPM) https://github.com/operator-framework/operator-registry/releases/download/v1.23.0/$(OS)-$(ARCH)-opm ;\
-	chmod +x $(OPM) ;\
-	}
-else
-OPM = $(shell which opm)
-endif
-endif
-
-#############################################
-#### Custom Targets with extra binaries #####
-#############################################
-
-.PHONY: operator-sdk
-OPERATOR_SDK_RELEASE = v1.24.0
-OPERATOR_SDK = $(shell pwd)/bin/operator-sdk-$(OPERATOR_SDK_RELEASE)
-OPERATOR_SDK_DL_URL = https://github.com/operator-framework/operator-sdk/releases/download/$(OPERATOR_SDK_RELEASE)/operator-sdk_$(OS)_$(ARCH)
-operator-sdk: ## Download operator-sdk binary if necessary.
-	@if [ ! -f $(OPERATOR_SDK) ]; then\
-		mkdir -p $(shell pwd)/bin;\
-		curl -sL -o $(OPERATOR_SDK) $(OPERATOR_SDK_DL_URL);\
-		chmod +x $(OPERATOR_SDK);\
-	fi
-
-## Download kind locally if necessary.
-KIND_RELEASE = v0.11.1
-KIND = $(shell pwd)/bin/kind-$(KIND_RELEASE)
-KIND_DL_URL = https://github.com/kubernetes-sigs/kind/releases/download/$(KIND_RELEASE)/kind-$(OS)-$(ARCH)
-$(KIND):
-	mkdir -p $(shell pwd)/bin
-	curl -sL -o $(KIND) $(KIND_DL_URL)
-	chmod +x $(KIND)
-
-## Download kuttl locally if necessary for e2e tests.
-KUTTL_RELEASE = 0.9.0
-KUTTL = $(shell pwd)/bin/kuttl-v$(KUTTL_RELEASE)
-KUTTL_DL_URL = https://github.com/kudobuilder/kuttl/releases/download/v$(KUTTL_RELEASE)/kubectl-kuttl_$(KUTTL_RELEASE)_$(OS)_x86_64
-$(KUTTL):
-	mkdir -p $(shell pwd)/bin
-	curl -sL -o $(KUTTL) $(KUTTL_DL_URL)
-	chmod +x $(KUTTL)
-
 ##@ Deployment
 
-.PHONY: run
-run: ansible-operator ## Run against the configured Kubernetes cluster in ~/.kube/config.
-	ANSIBLE_ROLES_PATH="$(ANSIBLE_ROLES_PATH):$(shell pwd)/roles" $(ANSIBLE_OPERATOR) run
-
 .PHONY: install
-install: kustomize ## Install CRDs into the K8s cluster specified in ~/.kube/config.
+install: manifests kustomize ## Install CRDs into the K8s cluster specified in ~/.kube/config.
 	$(KUSTOMIZE) build config/crd | kubectl apply -f -
 
 .PHONY: uninstall
@@ -194,19 +155,16 @@ uninstall: kustomize ## Uninstall CRDs from the K8s cluster specified in ~/.kube
 .PHONY: deploy
 deploy: kustomize ## Deploy controller to the K8s cluster specified in ~/.kube/config.
 	cd config/manager && $(KUSTOMIZE) edit set image controller=${IMG}
-	$(KUSTOMIZE) build config/manual | kubectl apply -f -
+	$(KUSTOMIZE) build config/default | kubectl apply -f -
 
 .PHONY: undeploy
-undeploy: ## Undeploy controller from the K8s cluster specified in ~/.kube/config.
-	$(KUSTOMIZE) build config/manual | kubectl delete -f -
-
-OS := $(shell uname -s | tr '[:upper:]' '[:lower:]')
-ARCH := $(shell uname -m | sed 's/x86_64/amd64/' | sed 's/aarch64/arm64/')
+undeploy: kustomize ## Undeploy controller from the K8s cluster specified in ~/.kube/config.
+	$(KUSTOMIZE) build config/default | kubectl delete -f -
 
 ##@ Bundle
 
 .PHONY: bundle
-bundle: operator-sdk kustomize ## Generate bundle manifests and metadata, then validate generated files.
+bundle: manifests generate kustomize operator-sdk ## Generate bundle manifests and metadata, then validate generated files.
 	$(OPERATOR_SDK) generate kustomize manifests -q
 	cd config/manager && $(KUSTOMIZE) edit set image controller=$(IMG)
 	$(KUSTOMIZE) build config/manifests | $(OPERATOR_SDK) generate bundle $(BUNDLE_GEN_FLAGS)
@@ -223,13 +181,13 @@ bundle-push: ## Push the bundle image.
 		IMG=$(BUNDLE_IMG) CONTAINER_FILE=$(BUNDLE_CONTAINER_FILE)
 
 bundle-image: ## Outputs the bundle image name.
-	@$(MAKE) container-image IMG=$(BUNDLE_IMG)
-
-# A comma-separated list of bundle images (e.g. make catalog-build BUNDLE_IMGS=example.com/operator-bundle:v0.1.0,example.com/operator-bundle:v0.2.0).
-# These images MUST exist in a registry and be pull-able.
-BUNDLE_IMGS ?= $(BUNDLE_IMG)
+	@$(MAKE) -s container-image IMG=$(BUNDLE_IMG)
 
 ##@ Catalog
+
+# A comma-separated list of bundle images (e.g. make catalog-build BUNDLE_IMGS=example.com/operator-bundle:v0.1.0).
+# These images MUST exist in a registry and be pull-able.
+BUNDLE_IMGS ?= $(BUNDLE_IMG)
 
 # The image tag given to the resulting catalog image (e.g. make catalog-build CATALOG_IMG=example.com/operator-catalog:v0.2.0).
 CATALOG_IMG ?= $(IMAGE_TAG_BASE)-catalog:v$(VERSION)
@@ -259,46 +217,39 @@ catalog-render-bundle: opm # Render the current clusterserviceversion yaml from 
 
 catalog-add-entry: # Adds a catalog entry if missing
 	grep -Eq 'name: prometheus-exporter-operator\.v$(VERSION)$$' $(CATALOG_CHANNEL_FILE) || \
-		yq -i '.entries += {"name": "prometheus-exporter-operator.v$(VERSION)","replaces":"$(shell yq '.entries[-1].name' $(CATALOG_CHANNEL_FILE))"}' $(CATALOG_CHANNEL_FILE)
+		$(YQ) -i '.entries += {"name": "prometheus-exporter-operator.v$(VERSION)","replaces":"$(shell $(YQ) '.entries[-1].name' $(CATALOG_CHANNEL_FILE))"}' $(CATALOG_CHANNEL_FILE)
 
-.PHONY: catalog-add-bundle-to-alpha
 catalog-add-bundle-to-alpha: opm catalog-render-bundle # Adds the alpha bundle to a file based catalog
 	$(MAKE) catalog-add-entry CATALOG_CHANNEL_FILE=catalog/prometheus-exporter-operator/alpha-channel.yaml
 
-.PHONY: catalog-add-bundle-to-stable
 catalog-add-bundle-to-stable: opm catalog-render-bundle catalog-add-bundle-to-alpha # Adds a bundle to a file based catalog
 	$(MAKE) catalog-add-entry CATALOG_CHANNEL_FILE=catalog/prometheus-exporter-operator/stable-channel.yaml
 
-.PHONY: catalog-add-bundle
 catalog-add-bundle: opm catalog-render-bundle # Adds a bundle to a file based catalog
 	if echo $(VERSION) | grep -q 'alpha'; \
 		then $(MAKE) catalog-add-bundle-to-alpha; \
 		else $(MAKE) catalog-add-bundle-to-stable; \
 	fi
 
-.PHONY: catalog-validate
-catalog-validate: # Validate the catalog files.
+catalog-validate: opm # Validate the catalog files.
 	$(OPM) validate catalog/prometheus-exporter-operator
 
-catalog-build:  opm catalog-validate  ## Build the catalog image.
+catalog-build: opm catalog-validate ## Build the catalog image.
 	$(MAKE) container-build \
 		IMG=$(CATALOG_IMG) CONTAINER_FILE=$(CATALOG_CONTAINER_FILE) CONTAINER_CTX=$(CATALOG_CONTAINER_CTX)
 
 .PHONY: catalog-push
 catalog-push: opm catalog-validate ## Push a catalog image.
-	$(MAKE) container-push\
+	$(MAKE) container-push \
 		IMG=$(CATALOG_IMG) CONTAINER_FILE=$(CATALOG_CONTAINER_FILE) CONTAINER_CTX=$(CATALOG_CONTAINER_CTX)
 
 catalog-image: ## Outputs the catalog image name.
-	@$(MAKE) container-image IMG=$(CATALOG_IMG)
+	@$(MAKE) -s container-image IMG=$(CATALOG_IMG)
 
 catalog-push-latest: ## Push the catalog with the `latest` image tag.
 	$(MAKE) container-push \
-			IMG=$(CATALOG_BASE_IMG) CONTAINER_FILE=$(CATALOG_CONTAINER_FILE) CONTAINER_CTX=$(CATALOG_CONTAINER_CTX)
+		IMG=$(CATALOG_BASE_IMG) CONTAINER_FILE=$(CATALOG_CONTAINER_FILE) CONTAINER_CTX=$(CATALOG_CONTAINER_CTX)
 
-####################################################
-##### Custom Targets to release a new version ######
-####################################################
 ##@ Release
 
 get-new-release:
@@ -310,9 +261,9 @@ prepare-release: ## Prepare bundle release files.
 		else $(MAKE) prepare-stable-release; \
 	fi
 
-prepare-alpha-release: bundle # Prepare alpha release.
+prepare-alpha-release: bundle ## Prepare alpha release.
 
-prepare-stable-release: bundle # Prepare stable release.
+prepare-stable-release: bundle ## Prepare stable release.
 	$(MAKE) bundle CHANNELS=alpha,stable DEFAULT_CHANNEL=alpha
 
 bundle-publish: prepare-release bundle-push ## Publish new bundle.
@@ -321,26 +272,102 @@ catalog-publish: catalog-add-bundle catalog-push catalog-push-latest ## Build an
 
 release-publish: container-push bundle-publish catalog-publish ## Publish a new release (operator, catalog and bundle).
 
-###################################################
-#### Custom Targets to manually test with Kind ####
-###################################################
 ##@ Testing
 
+.PHONY: test-e2e
+test-e2e: export KUBECONFIG = ${PWD}/kubeconfig
+test-e2e: kind-create kustomize kind-deploy $(KUTTL) ## Run kuttl e2e tests in the k8s kind cluster.
+	$(KUTTL) test
+
 kind-create: export KUBECONFIG = ${PWD}/kubeconfig
-kind-create: $(KIND) ## Creates a k8s kind cluster.
-	$(KIND) create cluster --wait 5m || true
+kind-create: $(KIND) ## Creates a k8s kind cluster (idempotent).
+	@$(KIND) get clusters 2>/dev/null | grep -qx kind || $(KIND) create cluster --wait 5m
 
 kind-delete: $(KIND) ## Deletes the k8s kind cluster.
-	$(KIND) delete cluster
+	-$(KIND) delete cluster
 
 kind-deploy: export KUBECONFIG = ${PWD}/kubeconfig
-kind-deploy: kustomize $(KIND) ## Deploys the operator in the k8s kind cluster.
+kind-deploy: kustomize kind ## Deploys the operator in the k8s kind cluster.
 	${CONTAINER_RUNTIME} build --tag $(IMG) \
 		--file $(CONTAINER_FILE) $(CONTAINER_CTX)
 	$(KIND) load docker-image $(IMG)
 	cd config/manager && $(KUSTOMIZE) edit set image controller=${IMG}
 	$(KUSTOMIZE) build config/testing | kubectl apply -f -
 
-test-e2e: export KUBECONFIG = ${PWD}/kubeconfig
-test-e2e: kind-create kustomize kind-deploy $(KUTTL) ## Run kuttl e2e tests in the k8s kind cluster.
-	$(KUTTL) test
+##@ Dependencies
+
+LOCALBIN ?= $(shell pwd)/bin
+$(LOCALBIN):
+	mkdir -p $(LOCALBIN)
+
+CONTROLLER_GEN ?= $(LOCALBIN)/controller-gen
+KUSTOMIZE ?= $(LOCALBIN)/kustomize
+GOLANGCI_LINT ?= $(LOCALBIN)/golangci-lint
+KUTTL ?= $(LOCALBIN)/kubectl-kuttl
+KIND ?= $(LOCALBIN)/kind
+OPM ?= $(LOCALBIN)/opm
+YQ ?= $(LOCALBIN)/yq
+
+CONTROLLER_TOOLS_VERSION ?= v0.18.0
+KUSTOMIZE_VERSION ?= v5.6.0
+GOLANGCI_LINT_VERSION ?= v2.5.0
+KUTTL_VERSION ?= v0.29.0
+KIND_VERSION ?= v0.27.0
+OPM_VERSION ?= v1.23.0
+YQ_VERSION ?= v4.45.2
+
+.PHONY: controller-gen
+controller-gen: ## Download controller-gen locally if necessary.
+	@test -f $(CONTROLLER_GEN) || $(call go-install-tool,$(CONTROLLER_GEN),sigs.k8s.io/controller-tools/cmd/controller-gen,$(CONTROLLER_TOOLS_VERSION))
+
+.PHONY: kustomize
+kustomize: ## Download kustomize locally if necessary.
+	@test -f $(KUSTOMIZE) || $(call go-install-tool,$(KUSTOMIZE),sigs.k8s.io/kustomize/kustomize/v5,$(KUSTOMIZE_VERSION))
+
+.PHONY: golangci-lint
+golangci-lint: ## Download golangci-lint locally if necessary.
+	@test -f $(GOLANGCI_LINT) || $(call go-install-tool,$(GOLANGCI_LINT),github.com/golangci/golangci-lint/v2/cmd/golangci-lint,$(GOLANGCI_LINT_VERSION))
+
+.PHONY: kuttl
+kuttl: ## Download kubectl-kuttl locally if necessary.
+	@test -f $(KUTTL) || $(call go-install-tool,$(KUTTL),github.com/kudobuilder/kuttl/cmd/kubectl-kuttl,$(KUTTL_VERSION))
+
+.PHONY: kind
+kind: ## Download kind locally if necessary.
+	@test -f $(KIND) || $(call go-install-tool,$(KIND),sigs.k8s.io/kind,$(KIND_VERSION))
+
+.PHONY: yq
+yq: ## Download yq locally if necessary.
+	@test -f $(YQ) || $(call go-install-tool,$(YQ),github.com/mikefarah/yq/v4,$(YQ_VERSION))
+
+.PHONY: opm
+opm: ## Download opm locally if necessary.
+	@test -f $(OPM) || {\
+		mkdir -p $(LOCALBIN);\
+		curl -sSLo $(OPM) https://github.com/operator-framework/operator-registry/releases/download/$(OPM_VERSION)/$(OS)-$(ARCH)-opm;\
+		chmod +x $(OPM);\
+	}
+
+.PHONY: operator-sdk
+OPERATOR_SDK_RELEASE = v1.39.0
+OPERATOR_SDK = $(LOCALBIN)/operator-sdk-$(OPERATOR_SDK_RELEASE)
+operator-sdk: ## Download operator-sdk locally if necessary.
+	@test -f $(OPERATOR_SDK) || {\
+		mkdir -p $(LOCALBIN);\
+		curl -sSLo $(OPERATOR_SDK) https://github.com/operator-framework/operator-sdk/releases/download/$(OPERATOR_SDK_RELEASE)/operator-sdk_$(OS)_$(ARCH);\
+		chmod +x $(OPERATOR_SDK);\
+		ln -sf $(OPERATOR_SDK) $(LOCALBIN)/operator-sdk;\
+	}
+
+# go-install-tool will 'go install' any package with custom target and name of binary
+# $1 - target path with name of binary
+# $2 - package url which can be installed
+# $3 - specific version of package
+define go-install-tool
+set -e; \
+mkdir -p $(LOCALBIN); \
+package=$(2)@$(3); \
+echo "Downloading $${package}"; \
+rm -f $(1); \
+GOBIN=$(LOCALBIN) go install $${package};
+endef

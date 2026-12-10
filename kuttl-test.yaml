@@ -1,5 +1,9 @@
 apiVersion: kuttl.dev/v1beta1
 kind: TestSuite
 timeout: 120
+# The assert files address objects in the "default" namespace and the operator
+# is deployed watching it (config/testing), so the tests must run there rather
+# than in a per-case generated namespace.
+namespace: default
 testDirs:
 - ./test/e2e/

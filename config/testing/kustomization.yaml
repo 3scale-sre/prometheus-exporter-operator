@@ -1,17 +1,13 @@
 # Adds namespace to all resources.
 namespace: default
 
+# Value of this field is prepended to the
+# names of all resources, e.g. a deployment named
+# "wordpress" becomes "alices-wordpress".
+# Note that it should also match with the prefix (text before '-') of the namespace
+# field above.
 namePrefix: prometheus-exporter-operator-
 
-# Labels to add to all resources and selectors.
-#commonLabels:
-#  someName: someValue
-
-patchesStrategicMerge:
-- debug_logs_patch.yaml
-
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
 resources:
 - ../crd
 - ../rbac
@@ -19,17 +15,26 @@ resources:
 - external-apis/servicemonitors.monitoring.coreos.com.yaml
 - external-apis/grafanadashboards.integreatly.org.yaml
 - external-apis/grafanadashboards.grafana.integreatly.org.yaml
-images:
-- name: testing
-  newName: testing-operator
 
 patches:
-  - target:
-      group: apps
-      version: v1
-      kind: Deployment
+# Watch only the test namespace.
+- target:
+    group: apps
+    version: v1
+    kind: Deployment
+    name: controller-manager
+  patch: |-
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
       name: controller-manager
-    patch: |-
-      - op: replace
-        path: /spec/template/spec/containers/0/env/2
-        value: { "name": "WATCH_NAMESPACE", "value": default }
+    spec:
+      template:
+        spec:
+          containers:
+            - name: manager
+              env:
+                - name: WATCH_NAMESPACE
+                  value: default
+                  # drop the OLM downward-API reference from the base manifest
+                  valueFrom: null

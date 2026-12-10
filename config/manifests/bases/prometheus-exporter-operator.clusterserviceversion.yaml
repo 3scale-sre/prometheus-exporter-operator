@@ -6,7 +6,7 @@ metadata:
     capabilities: Deep Insights
     categories: Monitoring
     certified: "false"
-    containerImage: quay.io/3scale/prometheus-exporter-operator
+    containerImage: quay.io/3scale-sre/prometheus-exporter-operator
     createdAt: "2020-06-08 00:00:00"
     description: Operator to setup 3rd party prometheus exporters, with a collection
       of grafana dashboards
@@ -18,7 +18,7 @@ spec:
   apiservicedefinitions: {}
   customresourcedefinitions:
     owned:
-    - description: Configures a prometheus exporter to monitor a memcached instance
+    - description: PrometheusExporter is the Schema for the prometheusexporters API
       displayName: PrometheusExporter
       kind: PrometheusExporter
       name: prometheusexporters.monitoring.3scale.net
