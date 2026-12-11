@@ -1,10 +1,8 @@
 domain: 3scale.net
 layout:
-- ansible.sdk.operatorframework.io/v1
-plugins:
-  manifests.sdk.operatorframework.io/v2: {}
-  scorecard.sdk.operatorframework.io/v2: {}
+- go.kubebuilder.io/v4
 projectName: prometheus-exporter-operator
+repo: github.com/3scale-sre/prometheus-exporter-operator
 resources:
 - api:
     crdVersion: v1

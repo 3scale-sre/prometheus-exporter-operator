@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-exporter-memcached-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: memcached
+    app: prometheus-exporter-memcached-example-disabled
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-exporter-memcached-example-disabled
+  template:
+    metadata:
+      labels:
+        prometheus_exporter: example-disabled
+        prometheus_exporter_type: memcached
+        app: prometheus-exporter-memcached-example-disabled
+    spec:
+      containers:
+      - name: prometheus-exporter-memcached-example-disabled
+        image: prom/memcached-exporter:v0.15.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 9150
+          protocol: TCP
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 15
+          successThreshold: 1
+          failureThreshold: 5
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 30
+          successThreshold: 1
+          failureThreshold: 5
+        resources:
+          limits:
+            cpu: 200m
+            memory: 64Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        args:
+        - --memcached.address=system-memcache:11211
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-exporter-memcached-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: memcached
+    app: prometheus-exporter-memcached-example-disabled
+spec:
+  ports:
+  - name: metrics
+    port: 9150
+    targetPort: 9150
+  selector:
+    app: prometheus-exporter-memcached-example-disabled
+  type: ClusterIP

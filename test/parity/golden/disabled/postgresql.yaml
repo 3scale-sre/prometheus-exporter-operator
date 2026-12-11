@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-exporter-postgresql-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: postgresql
+    app: prometheus-exporter-postgresql-example-disabled
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-exporter-postgresql-example-disabled
+  template:
+    metadata:
+      labels:
+        prometheus_exporter: example-disabled
+        prometheus_exporter_type: postgresql
+        app: prometheus-exporter-postgresql-example-disabled
+    spec:
+      containers:
+      - name: prometheus-exporter-postgresql-example-disabled
+        image: quay.io/prometheuscommunity/postgres-exporter:v0.16.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 9187
+          protocol: TCP
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 15
+          successThreshold: 1
+          failureThreshold: 5
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 30
+          successThreshold: 1
+          failureThreshold: 5
+        resources:
+          limits:
+            cpu: 200m
+            memory: 64Mi
+          requests:
+            cpu: 25m
+            memory: 32Mi
+        env:
+        - name: DATA_SOURCE_NAME
+          valueFrom:
+            secretKeyRef:
+              name: prometheus-exporter-postgresql-example-disabled
+              key: DATA_SOURCE_NAME
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-exporter-postgresql-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: postgresql
+    app: prometheus-exporter-postgresql-example-disabled
+spec:
+  ports:
+  - name: metrics
+    port: 9187
+    targetPort: 9187
+  selector:
+    app: prometheus-exporter-postgresql-example-disabled
+  type: ClusterIP

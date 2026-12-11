@@ -15,3 +15,6 @@ kubeconfig
 
 # tmp folder
 tmp
+
+# test artifacts
+coverprofile.out

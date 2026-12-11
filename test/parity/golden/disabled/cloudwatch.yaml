@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-exporter-cloudwatch-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: cloudwatch
+    app: prometheus-exporter-cloudwatch-example-disabled
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-exporter-cloudwatch-example-disabled
+  template:
+    metadata:
+      labels:
+        prometheus_exporter: example-disabled
+        prometheus_exporter_type: cloudwatch
+        app: prometheus-exporter-cloudwatch-example-disabled
+    spec:
+      containers:
+      - name: prometheus-exporter-cloudwatch-example-disabled
+        image: prom/cloudwatch-exporter:v0.16.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 9106
+          protocol: TCP
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 45
+          periodSeconds: 60
+          successThreshold: 1
+          failureThreshold: 5
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 45
+          periodSeconds: 60
+          successThreshold: 1
+          failureThreshold: 5
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 50m
+            memory: 128Mi
+        env:
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: prometheus-exporter-cloudwatch-example-disabled
+              key: AWS_ACCESS_KEY_ID
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: prometheus-exporter-cloudwatch-example-disabled
+              key: AWS_SECRET_ACCESS_KEY
+        volumeMounts:
+        - mountPath: /config/
+          name: config-volume
+          readOnly: true
+      volumes:
+      - name: config-volume
+        configMap:
+          name: prometheus-exporter-cloudwatch-example-disabled
+          items:
+          - key: config.yml
+            path: config.yml
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-exporter-cloudwatch-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: cloudwatch
+    app: prometheus-exporter-cloudwatch-example-disabled
+spec:
+  ports:
+  - name: metrics
+    port: 9106
+    targetPort: 9106
+  selector:
+    app: prometheus-exporter-cloudwatch-example-disabled
+  type: ClusterIP

@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-exporter-es-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: es
+    app: prometheus-exporter-es-example-disabled
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-exporter-es-example-disabled
+  template:
+    metadata:
+      labels:
+        prometheus_exporter: example-disabled
+        prometheus_exporter_type: es
+        app: prometheus-exporter-es-example-disabled
+    spec:
+      containers:
+      - name: prometheus-exporter-es-example-disabled
+        image: quay.io/prometheuscommunity/elasticsearch-exporter:v1.8.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 9114
+          protocol: TCP
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 10
+          periodSeconds: 15
+          successThreshold: 1
+          failureThreshold: 5
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 10
+          periodSeconds: 30
+          successThreshold: 1
+          failureThreshold: 5
+        resources:
+          limits:
+            cpu: 750m
+            memory: 128Mi
+          requests:
+            cpu: 25m
+            memory: 64Mi
+        args:
+        - --es.uri=http://elasticsearch:9200
+        - --es.all
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-exporter-es-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: es
+    app: prometheus-exporter-es-example-disabled
+spec:
+  ports:
+  - name: metrics
+    port: 9114
+    targetPort: 9114
+  selector:
+    app: prometheus-exporter-es-example-disabled
+  type: ClusterIP

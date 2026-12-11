@@ -4,6 +4,9 @@ kind: Deployment
 metadata:
   name: prometheus-exporter-memcached-example2-memcached
   namespace: default
+  # generation 1 means the operator wrote the spec once and stopped; a reconcile
+  # loop fighting the server-side defaults would keep bumping it.
+  generation: 1
 status:
   readyReplicas: 1
 ---

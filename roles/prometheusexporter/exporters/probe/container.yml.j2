@@ -1,7 +1,0 @@
-args:
-  - --config.file=/etc/blackbox_exporter/config.yml
-  - --log.level={{ log_level }}
-volumeMounts:
-  - mountPath: /etc/blackbox_exporter
-    name: config-volume
-    readOnly: true

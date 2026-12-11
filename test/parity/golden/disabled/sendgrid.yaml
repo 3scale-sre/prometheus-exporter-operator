@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-exporter-sendgrid-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: sendgrid
+    app: prometheus-exporter-sendgrid-example-disabled
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-exporter-sendgrid-example-disabled
+  template:
+    metadata:
+      labels:
+        prometheus_exporter: example-disabled
+        prometheus_exporter_type: sendgrid
+        app: prometheus-exporter-sendgrid-example-disabled
+    spec:
+      containers:
+      - name: prometheus-exporter-sendgrid-example-disabled
+        image: quay.io/3scale-sre/sendgrid-stats-exporter:v0.1.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 9154
+          protocol: TCP
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 15
+          successThreshold: 1
+          failureThreshold: 5
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 30
+          successThreshold: 1
+          failureThreshold: 5
+        resources:
+          limits:
+            cpu: 200m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        env:
+        - name: SENDGRID_USER_NAME
+          valueFrom:
+            secretKeyRef:
+              name: prometheus-exporter-sendgrid-example-disabled
+              key: SENDGRID_USER_NAME
+        - name: SENDGRID_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: prometheus-exporter-sendgrid-example-disabled
+              key: SENDGRID_API_KEY
+        - name: SENDGRID_ACCUMULATED_METRICS
+          value: 'True'
+        - name: SENDGRID_LOCATION
+          value: ''
+        - name: SENDGRID_TIME_OFFSET
+          value: '0'
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-exporter-sendgrid-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: sendgrid
+    app: prometheus-exporter-sendgrid-example-disabled
+spec:
+  ports:
+  - name: metrics
+    port: 9154
+    targetPort: 9154
+  selector:
+    app: prometheus-exporter-sendgrid-example-disabled
+  type: ClusterIP

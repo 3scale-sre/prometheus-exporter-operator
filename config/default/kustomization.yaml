@@ -14,22 +14,13 @@ namePrefix: prometheus-exporter-operator-
 #  pairs:
 #    someName: someValue
 
-bases:
+resources:
 - ../crd
 - ../rbac
 - ../manager
 - ../prometheus
 
-patchesStrategicMerge:
-# Protect the /metrics endpoint by putting it behind auth.
-# If you want your controller-manager to expose the /metrics
-# endpoint w/o any authn/z, please comment the following line.
-#- manager_auth_proxy_patch.yaml
-
-# Mount the controller config file for loading manager configurations
-# through a ComponentConfig type
-#- manager_config_patch.yaml
-
+patches:
 # Make manager deployment to listen metrics at 0.0.0.0:8080
 # because there is no proxy enabled
-- manager_metrics_patch.yaml
+- path: manager_metrics_patch.yaml

@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-exporter-mysql-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: mysql
+    app: prometheus-exporter-mysql-example-disabled
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-exporter-mysql-example-disabled
+  template:
+    metadata:
+      labels:
+        prometheus_exporter: example-disabled
+        prometheus_exporter_type: mysql
+        app: prometheus-exporter-mysql-example-disabled
+    spec:
+      containers:
+      - name: prometheus-exporter-mysql-example-disabled
+        image: prom/mysqld-exporter:v0.14.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 9104
+          protocol: TCP
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 15
+          successThreshold: 1
+          failureThreshold: 5
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          timeoutSeconds: 3
+          periodSeconds: 30
+          successThreshold: 1
+          failureThreshold: 5
+        resources:
+          limits:
+            cpu: 300m
+            memory: 64Mi
+          requests:
+            cpu: 100m
+            memory: 32Mi
+        env:
+        - name: DATA_SOURCE_NAME
+          valueFrom:
+            secretKeyRef:
+              name: prometheus-exporter-mysql-example-disabled
+              key: DATA_SOURCE_NAME
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-exporter-mysql-example-disabled
+  namespace: default
+  labels:
+    prometheus_exporter: example-disabled
+    prometheus_exporter_type: mysql
+    app: prometheus-exporter-mysql-example-disabled
+spec:
+  ports:
+  - name: metrics
+    port: 9104
+    targetPort: 9104
+  selector:
+    app: prometheus-exporter-mysql-example-disabled
+  type: ClusterIP

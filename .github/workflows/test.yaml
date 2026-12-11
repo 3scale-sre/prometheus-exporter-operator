@@ -1,21 +1,60 @@
 name: test
 
 on:
+  push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  test:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
 
-      - uses: actions/cache@v4
+      - name: Setup Go
+        uses: actions/setup-go@v7
         with:
-          path: ./bin
-          key: ${{ runner.os }}-bin
+          go-version: "1.26"
+
+      - name: Run golangci-lint
+        run: make lint
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+
+      - name: Run tests
+        run: make test
+
+      - name: Fail if generated files are out of date
+        run: make verify-generated
+
+  test-e2e:
+    name: e2e (kind + kuttl)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
 
       - name: Run test-e2e
         run: make test-e2e

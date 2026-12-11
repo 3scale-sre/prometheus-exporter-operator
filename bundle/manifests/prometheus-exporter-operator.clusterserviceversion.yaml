@@ -26,12 +26,12 @@ metadata:
     capabilities: Deep Insights
     categories: Monitoring
     certified: "false"
-    containerImage: quay.io/3scale/prometheus-exporter-operator
-    createdAt: "2020-06-08 00:00:00"
+    containerImage: quay.io/3scale-sre/prometheus-exporter-operator
+    createdAt: "2026-12-10T21:40:22Z"
     description: Operator to setup 3rd party prometheus exporters, with a collection
       of grafana dashboards
-    operators.operatorframework.io/builder: operator-sdk-v1.24.0
-    operators.operatorframework.io/project_layout: ansible.sdk.operatorframework.io/v1
+    operators.operatorframework.io/builder: operator-sdk-v1.39.0
+    operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
     repository: https://github.com/3scale-sre/prometheus-exporter-operator
     support: Red Hat, Inc.
   name: prometheus-exporter-operator.v0.9.2
@@ -40,7 +40,7 @@ spec:
   apiservicedefinitions: {}
   customresourcedefinitions:
     owned:
-    - description: Configures a prometheus exporter to monitor a memcached instance
+    - description: PrometheusExporter is the Schema for the prometheusexporters API
       displayName: PrometheusExporter
       kind: PrometheusExporter
       name: prometheusexporters.monitoring.3scale.net
@@ -119,13 +119,12 @@ spec:
             spec:
               containers:
               - args:
+                - --leader-elect
                 - --health-probe-bind-address=:6789
                 - --metrics-bind-address=0.0.0.0:8080
-                - --leader-elect
-                - --leader-election-id=prometheus-exporter-operator
+                command:
+                - /manager
                 env:
-                - name: ANSIBLE_GATHERING
-                  value: explicit
                 - name: WATCH_NAMESPACE
                   valueFrom:
                     fieldRef:
@@ -135,9 +134,8 @@ spec:
                   httpGet:
                     path: /healthz
                     port: 6789
-                  initialDelaySeconds: 30
+                  initialDelaySeconds: 15
                   periodSeconds: 20
-                  timeoutSeconds: 5
                 name: manager
                 ports:
                 - containerPort: 8080
@@ -148,14 +146,13 @@ spec:
                     port: 6789
                   initialDelaySeconds: 5
                   periodSeconds: 10
-                  timeoutSeconds: 5
                 resources:
                   limits:
-                    cpu: "1"
-                    memory: 1Gi
+                    cpu: 500m
+                    memory: 256Mi
                   requests:
                     cpu: 10m
-                    memory: 128Mi
+                    memory: 64Mi
                 securityContext:
                   allowPrivilegeEscalation: false
                   capabilities:
@@ -163,6 +160,8 @@ spec:
                     - ALL
               securityContext:
                 runAsNonRoot: true
+                seccompProfile:
+                  type: RuntimeDefault
               serviceAccountName: prometheus-exporter-operator-controller-manager
               terminationGracePeriodSeconds: 10
       permissions:
@@ -199,16 +198,13 @@ spec:
           - create
           - patch
         - apiGroups:
-          - apps
+          - ""
           resources:
-          - deployments
+          - configmaps
+          - secrets
           verbs:
-          - create
-          - delete
           - get
           - list
-          - patch
-          - update
           - watch
         - apiGroups:
           - ""
@@ -223,25 +219,9 @@ spec:
           - update
           - watch
         - apiGroups:
-          - ""
+          - apps
           resources:
-          - secrets
-          verbs:
-          - get
-          - list
-          - watch
-        - apiGroups:
-          - ""
-          resources:
-          - configmaps
-          verbs:
-          - get
-          - list
-          - watch
-        - apiGroups:
-          - monitoring.coreos.com
-          resources:
-          - servicemonitors
+          - deployments
           verbs:
           - create
           - delete
@@ -251,8 +231,8 @@ spec:
           - update
           - watch
         - apiGroups:
-          - integreatly.org
           - grafana.integreatly.org
+          - integreatly.org
           resources:
           - grafanadashboards
           verbs:
@@ -267,8 +247,32 @@ spec:
           - monitoring.3scale.net
           resources:
           - prometheusexporters
-          - prometheusexporters/status
+          verbs:
+          - create
+          - delete
+          - get
+          - list
+          - patch
+          - update
+          - watch
+        - apiGroups:
+          - monitoring.3scale.net
+          resources:
           - prometheusexporters/finalizers
+          verbs:
+          - update
+        - apiGroups:
+          - monitoring.3scale.net
+          resources:
+          - prometheusexporters/status
+          verbs:
+          - get
+          - patch
+          - update
+        - apiGroups:
+          - monitoring.coreos.com
+          resources:
+          - servicemonitors
           verbs:
           - create
           - delete

@@ -26,22 +26,19 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
-        # TODO(user): For common cases that do not require escalating privileges
-        # it is recommended to ensure that all your Pods/Containers are restrictive.
-        # More info: https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted
-        # Please uncomment the following code if your project does NOT have to work on old Kubernetes
-        # versions < 1.19 or on vendors versions which do NOT support this field by default (i.e. Openshift < 4.11 ).
-        # seccompProfile:
-        #   type: RuntimeDefault
+        seccompProfile:
+          type: RuntimeDefault
       containers:
-      - args:
-        - --leader-elect
-        - --leader-election-id=prometheus-exporter-operator
+      - command:
+        - /manager
+        args:
+          - --leader-elect
+          - --health-probe-bind-address=:6789
         image: controller:latest
         name: manager
         env:
-        - name: ANSIBLE_GATHERING
-          value: explicit
+        # OLM sets this to the target namespaces of the Subscription. When the
+        # variable is absent the manager watches all namespaces.
         - name: WATCH_NAMESPACE
           valueFrom:
             fieldRef:
@@ -55,22 +52,20 @@ spec:
           httpGet:
             path: /healthz
             port: 6789
-          initialDelaySeconds: 30
+          initialDelaySeconds: 15
           periodSeconds: 20
-          timeoutSeconds: 5
         readinessProbe:
           httpGet:
             path: /readyz
             port: 6789
           initialDelaySeconds: 5
           periodSeconds: 10
-          timeoutSeconds: 5
         resources:
           limits:
-            cpu: 1000m
-            memory: 1024Mi
+            cpu: 500m
+            memory: 256Mi
           requests:
             cpu: 10m
-            memory: 128Mi
+            memory: 64Mi
       serviceAccountName: controller-manager
       terminationGracePeriodSeconds: 10

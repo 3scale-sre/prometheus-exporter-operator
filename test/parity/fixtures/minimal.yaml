@@ -1,0 +1,10 @@
+# Placeholder type; the parity harness substitutes every supported exporter type.
+apiVersion: monitoring.3scale.net/v1alpha1
+kind: PrometheusExporter
+metadata:
+  name: example
+  namespace: default
+  annotations:
+    parity.testdata/exporters: "*"
+spec:
+  type: memcached
