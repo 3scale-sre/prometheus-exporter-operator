@@ -21,7 +21,7 @@
       "channel": "alpha",
       "source": "9fcc9fb384f5c264c4b85202490e7397735542a3",
       "request": "48833589784",
-      "phase": "catalog",
+      "phase": "published",
       "digests": {
         "operator": "sha256:d2b18a68090fdd145ac2b9b127e8f3758a880badf2925ce9c7f41cab91d51f8e",
         "bundle": "sha256:934f672303a8a742ab54bd5fb60a70f756af2504bd3dec6567fa9950c77ac6eb",
