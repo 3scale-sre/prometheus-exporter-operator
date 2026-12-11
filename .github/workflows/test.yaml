@@ -13,6 +13,13 @@ permissions:
   contents: read
 
 jobs:
+  # Regeneration must be reproducible: the repair patch uploaded on failure is
+  # what a contributor applies instead of guessing the generator output.
+  generated:
+    uses: 3scale-sre/release-workflows/.github/workflows/generated-check.yaml@de716379dadd9377c9dab5e7239dd1731124c0fc
+    with:
+      implementation_ref: de716379dadd9377c9dab5e7239dd1731124c0fc
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -40,9 +47,6 @@ jobs:
 
       - name: Run tests
         run: make test
-
-      - name: Fail if generated files are out of date
-        run: make verify-generated
 
   test-e2e:
     name: e2e (kind + kuttl)

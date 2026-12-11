@@ -1,0 +1,32 @@
+name: new-stable-patch-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_override:
+        description: Release this exact X.Y.Z instead of the computed version
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: Compute the version without publishing or changing release state
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: 3scale-sre/release-workflows/.github/workflows/operator-release.yaml@de716379dadd9377c9dab5e7239dd1731124c0fc
+    with:
+      implementation_ref: de716379dadd9377c9dab5e7239dd1731124c0fc
+      package: prometheus-exporter-operator
+      mode: stable-patch
+      version_override: ${{ inputs.version_override }}
+      dry_run: ${{ inputs.dry_run }}
+    secrets:
+      BUMP_TOKEN: ${{ secrets.BUMP_TOKEN }}
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
