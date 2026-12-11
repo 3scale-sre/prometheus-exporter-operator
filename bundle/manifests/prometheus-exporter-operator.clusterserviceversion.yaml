@@ -27,14 +27,14 @@ metadata:
     categories: Monitoring
     certified: "false"
     containerImage: quay.io/3scale-sre/prometheus-exporter-operator
-    createdAt: "2026-12-11T16:29:29Z"
+    createdAt: "2026-12-11T17:14:35Z"
     description: Operator to setup 3rd party prometheus exporters, with a collection
       of grafana dashboards
     operators.operatorframework.io/builder: operator-sdk-v1.39.0
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
     repository: https://github.com/3scale-sre/prometheus-exporter-operator
     support: Red Hat, Inc.
-  name: prometheus-exporter-operator.v0.9.3-alpha.1
+  name: prometheus-exporter-operator.v0.9.3-alpha.2
   namespace: placeholder
 spec:
   apiservicedefinitions: {}
@@ -129,7 +129,7 @@ spec:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.annotations['olm.targetNamespaces']
-                image: quay.io/3scale-sre/prometheus-exporter-operator@sha256:a11cdf72182b66c31cba281d53ccb02725c8e4a4f05cb92a06bbe5bcd011ccc3
+                image: quay.io/3scale-sre/prometheus-exporter-operator:v0.9.3-alpha.2
                 livenessProbe:
                   httpGet:
                     path: /healthz
@@ -319,4 +319,4 @@ spec:
   provider:
     name: Red Hat
     url: https://www.redhat.com
-  version: 0.9.3-alpha.1
+  version: 0.9.3-alpha.2
