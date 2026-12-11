@@ -28,6 +28,8 @@ entries:
     # walking the intermediate entries, and it keeps working if this channel ever
     # loses part of its history again.
     skipRange: ">=0.9.0 <0.9.3"
+  - name: prometheus-exporter-operator.v0.9.3-alpha.2
+    replaces: prometheus-exporter-operator.v0.9.3-alpha.1
 name: alpha
 package: prometheus-exporter-operator
 schema: olm.channel
