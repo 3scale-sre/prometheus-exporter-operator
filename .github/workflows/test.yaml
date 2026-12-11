@@ -16,9 +16,9 @@ jobs:
   # Regeneration must be reproducible: the repair patch uploaded on failure is
   # what a contributor applies instead of guessing the generator output.
   generated:
-    uses: 3scale-sre/release-workflows/.github/workflows/generated-check.yaml@de716379dadd9377c9dab5e7239dd1731124c0fc
+    uses: 3scale-sre/release-workflows/.github/workflows/generated-check.yaml@6cdcac416bce6b6553e64b4bb40b7a630a96d741
     with:
-      implementation_ref: de716379dadd9377c9dab5e7239dd1731124c0fc
+      implementation_ref: 6cdcac416bce6b6553e64b4bb40b7a630a96d741
 
   lint:
     name: Lint

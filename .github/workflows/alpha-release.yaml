@@ -15,9 +15,9 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       !contains(github.event.pull_request.labels.*.name, 'automated/release')
-    uses: 3scale-sre/release-workflows/.github/workflows/operator-release.yaml@de716379dadd9377c9dab5e7239dd1731124c0fc
+    uses: 3scale-sre/release-workflows/.github/workflows/operator-release.yaml@6cdcac416bce6b6553e64b4bb40b7a630a96d741
     with:
-      implementation_ref: de716379dadd9377c9dab5e7239dd1731124c0fc
+      implementation_ref: 6cdcac416bce6b6553e64b4bb40b7a630a96d741
       package: prometheus-exporter-operator
       mode: alpha
     secrets:
