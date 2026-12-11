@@ -30,6 +30,16 @@
       "catalog_base": "7f4e0dd69ad49870404c62752844ddf66d7c0ab2",
       "worktree": "1d2194ffb320edd54e18229d0f7c1135ac28faef",
       "snapshot": "1d2194ffb320edd54e18229d0f7c1135ac28faef"
+    },
+    {
+      "version": "0.9.3-alpha.3",
+      "channel": "alpha",
+      "source": "f4662da2da00905fd9992e6b1ccff581f96e07bf",
+      "request": "48878478940",
+      "phase": "reserved",
+      "digests": {},
+      "catalog_base": "8dd679170588069c0e5c7856c1e9aeba2063e08c",
+      "worktree": "05e66c5b84f1cf464bd75d9154418215c38bd337"
     }
   ],
   "baseline": "0.9.2"
