@@ -56,6 +56,34 @@ gh workflow run new-stable-patch-release --repo 3scale-sre/prometheus-exporter-o
 `0.0.0-dev`. The catalog image is built from `catalog.Dockerfile`, which serves
 the file based catalog that the publisher restores from the `catalog` branch.
 
+## Verifying the published catalog
+
+The `catalog` branch is publication input, not proof of what clusters can pull.
+After a release, resolve the catalog's `:latest` tag to a digest and inspect that
+immutable image. For example, with Skopeo and Docker:
+
+```bash
+IMAGE=quay.io/3scale-sre/prometheus-exporter-operator-catalog
+DIGEST=$(skopeo inspect --format '{{.Digest}}' docker://${IMAGE}:latest)
+docker pull "${IMAGE}@${DIGEST}"
+CONTAINER=$(docker create "${IMAGE}@${DIGEST}")
+docker cp "${CONTAINER}:/configs" ./published-catalog
+docker rm "${CONTAINER}"
+opm validate ./published-catalog
+```
+
+Use a fresh destination directory. Compare the digest with the release's catalog
+digest in `release-state.json`. Inspect **both** `stable-channel.yaml` and
+`alpha-channel.yaml`: confirm the intended heads, retained release history,
+replacement edges, and corresponding bundle objects under `objects/`. A channel
+switch must have an eligible upgrade from the installed version in the selected
+channel. Review any `skipRange` or `skips` edges as well as `replaces`.
+
+`opm validate` checks catalog validity, not whether the intended history survived
+bootstrap or whether the image contains the latest branch repair. A repair on the
+branch still needs publication through the release workflow.
+
+
 ## Recovering a failed release
 
 The publisher is idempotent and resumes from the phase recorded in
