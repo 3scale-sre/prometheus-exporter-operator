@@ -73,6 +73,15 @@ func main() {
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
 		LeaderElectionID:       leaderElectionID,
+		// The Ansible operator (controller-runtime v0.12, via operator-sdk 1.24)
+		// holds the "configmapsleases" multilock: it owns the Lease *and* a
+		// ConfigMap of the same name in this namespace, and renews both. That
+		// multilock has been deployed in every cluster for a long time, which is
+		// the documented precondition for a client that only uses the Lease, so
+		// this build takes over the same Lease and mutual exclusion is unchanged.
+		// Stated explicitly so a future controller-runtime bump cannot silently
+		// change the lock type under a running cluster.
+		LeaderElectionResourceLock: "leases",
 	}
 
 	switch {
