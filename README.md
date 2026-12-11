@@ -48,6 +48,11 @@ Operator is available at [OperatorHub.io](https://operatorhub.io/operator/promet
 - [prometheus-operator](https://github.com/prometheus-operator/prometheus-operator) serving `monitoring.coreos.com/v1` `ServiceMonitor` (optional, for the `ServiceMonitor` object)
 - [grafana-operator](https://github.com/grafana/grafana-operator), v4 (`integreatly.org/v1alpha1`) or v5 (`grafana.integreatly.org/v1beta1`) (optional, for the `GrafanaDashboard` object)
 
+The supplied deployment manifests and OLM bundle include the operator's own
+metrics ServiceMonitor and require its CRD. The optional integration above refers
+to exporter-owned resources, which are skipped when the corresponding API is
+unavailable. See [installation prerequisites](docs/install.md).
+
 ## Documentation
 
 - [PrometheusExporter Custom Resource Reference](docs/prometheus-exporter-crd-reference.md)
@@ -62,7 +67,7 @@ Operator is available at [OperatorHub.io](https://operatorhub.io/operator/promet
 
 - For each CR, a `GrafanaDashboard` (optional, enabled by default `grafanaDashboard.enabled: true`) is created, but actually operator manages a single dashboard type per Namespace (not per CR)
 - If you deploy several redis CRs and you want the redis dashboard, enable it on every redis CR with the same grafana-operator label selector. The operator manages a single dashboard per Namespace, shared across all CRs of that type.
-- Each Namespace gets its own set of dashboards, which is why the dashboard name includes the Namespace.
+- Dashboards are namespaced objects named `prometheus-exporter-<type>`, shared by exporters of that type within each namespace.
 - All grafana dashboards are preconfigured to use `CR_NAME` as the filter of all possible dashboards of every type (for example `staging-system-memcached`)
 - _In the future, `GrafanaDashboard` management may get its own CRD separate from `PrometheusExporter`, so you could have N exporter CRs plus an additional single dashboard CR per exporter type._
 

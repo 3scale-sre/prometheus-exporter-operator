@@ -19,7 +19,7 @@ spec:
     label:
       key: discovery
       value: enabled
-    apiVersion: grafana.integreatly.org/v1beta1
+    apiVersion: v1beta1
   extraLabel:
     key: tier
     value: frontend
@@ -83,6 +83,16 @@ spec:
 | `readinessProbe.failureThreshold` |  `int`   |      No      |                   `5`                    |                                                       Override readiness failure threshold                                                       |
 |          `nodeSelector`           |  `map`   |      No      |                    -                     |                                                       Map of nodeSelector key-value pairs                                                        |
 |           `tolerations`           | `object` |      No      |                    -                     |                     [Taints and Tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/)                      |
+
+`grafanaDashboard.apiVersion` accepts `v1alpha1` or `v1beta1`, not a full
+group/version string. The operator prefers `v1alpha1` when unspecified. If the
+requested API is unavailable, it falls back to the other supported installed
+API; if neither is installed, it does not generate a dashboard.
+
+For Grafana Operator v4, `grafanaDashboard.label` labels the dashboard for
+discovery. For v5, it sets `spec.instanceSelector.matchLabels` to select Grafana
+instances instead.
+
 
 ## CR Spec Custom
 
