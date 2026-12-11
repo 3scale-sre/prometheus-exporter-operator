@@ -1,5 +1,5 @@
 /*
-Copyright 2025.
+Copyright 2026.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -33,7 +33,9 @@ func init() {
 		schema.FromAPIVersionAndKind("apps/v1", "Deployment"),
 		config.ReconcileConfigForGVK{
 			EnsureProperties: []string{
-				"metadata.annotations",
+				// Annotations are deliberately not ensured: the operator never
+				// sets one, and ensuring them would delete whatever another
+				// controller adds to the Deployment.
 				"metadata.labels",
 				"spec.replicas",
 				"spec.selector",
@@ -41,7 +43,6 @@ func init() {
 				"spec.template.spec",
 			},
 			IgnoreProperties: []string{
-				"metadata.annotations['deployment.kubernetes.io/revision']",
 				"spec.template.spec.dnsPolicy",
 				"spec.template.spec.schedulerName",
 				"spec.template.spec.restartPolicy",
