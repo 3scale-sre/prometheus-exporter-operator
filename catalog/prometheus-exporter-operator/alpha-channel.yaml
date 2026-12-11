@@ -1,0 +1,33 @@
+---
+entries:
+  - name: prometheus-exporter-operator.v0.4.0
+  - name: prometheus-exporter-operator.v0.4.1
+    replaces: prometheus-exporter-operator.v0.4.0
+  - name: prometheus-exporter-operator.v0.5.0
+    replaces: prometheus-exporter-operator.v0.4.1
+  - name: prometheus-exporter-operator.v0.6.0
+    replaces: prometheus-exporter-operator.v0.5.0
+  - name: prometheus-exporter-operator.v0.6.1
+    replaces: prometheus-exporter-operator.v0.6.0
+  - name: prometheus-exporter-operator.v0.6.2
+    replaces: prometheus-exporter-operator.v0.6.1
+  - name: prometheus-exporter-operator.v0.7.0
+    replaces: prometheus-exporter-operator.v0.6.2
+  - name: prometheus-exporter-operator.v0.8.0
+    replaces: prometheus-exporter-operator.v0.7.0
+  - name: prometheus-exporter-operator.v0.8.1
+    replaces: prometheus-exporter-operator.v0.8.0
+  - name: prometheus-exporter-operator.v0.9.0-alpha.1
+    replaces: prometheus-exporter-operator.v0.8.1
+  - name: prometheus-exporter-operator.v0.9.0
+    replaces: prometheus-exporter-operator.v0.9.0-alpha.1
+  - name: prometheus-exporter-operator.v0.9.3-alpha.1
+    replaces: prometheus-exporter-operator.v0.9.0
+    # Let a cluster on any 0.9.x stable release jump straight into the alpha
+    # line: the channel switch becomes a single InstallPlan to the head instead of
+    # walking the intermediate entries, and it keeps working if this channel ever
+    # loses part of its history again.
+    skipRange: ">=0.9.0 <0.9.3"
+name: alpha
+package: prometheus-exporter-operator
+schema: olm.channel
