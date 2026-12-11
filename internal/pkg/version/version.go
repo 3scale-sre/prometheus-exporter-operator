@@ -20,7 +20,7 @@ import "fmt"
 
 // version is written by the release tooling; keep the quoted form stable.
 var (
-	version string = "v0.0.0-dev"
+	version string = "v0.9.3-alpha.2"
 	commit  string = "unknown"
 	date    string = "unknown"
 )
