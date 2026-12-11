@@ -6,12 +6,12 @@
       "channel": "alpha",
       "source": "ca7adcc3fa9038d0f002510d3feabceaf5584857",
       "request": "48817126748",
-      "phase": "operator",
+      "phase": "bundle-prepared",
       "digests": {
         "operator": "sha256:a11cdf72182b66c31cba281d53ccb02725c8e4a4f05cb92a06bbe5bcd011ccc3"
       },
       "catalog_base": "b294608a5aa7143bb93fdffa766dd8ccff9ef852",
-      "worktree": "b1cb13bb02a0588100a80993fa23fc1e2b86cdb1"
+      "worktree": "88adc9a5619c53f19f2d079f4e68575b1799b314"
     }
   ],
   "baseline": "0.9.2"
