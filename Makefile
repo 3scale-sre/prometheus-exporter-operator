@@ -276,11 +276,11 @@ release-publish: container-push bundle-publish catalog-publish ## Publish a new 
 
 .PHONY: test-e2e
 test-e2e: export KUBECONFIG = ${PWD}/kubeconfig
-test-e2e: kind-create kustomize kind-deploy $(KUTTL) ## Run kuttl e2e tests in the k8s kind cluster.
+test-e2e: kind-create kustomize kind-deploy kuttl ## Run kuttl e2e tests in the k8s kind cluster.
 	$(KUTTL) test
 
 kind-create: export KUBECONFIG = ${PWD}/kubeconfig
-kind-create: $(KIND) ## Creates a k8s kind cluster (idempotent).
+kind-create: kind ## Creates a k8s kind cluster (idempotent).
 	@$(KIND) get clusters 2>/dev/null | grep -qx kind || $(KIND) create cluster --wait 5m
 
 kind-delete: $(KIND) ## Deletes the k8s kind cluster.
