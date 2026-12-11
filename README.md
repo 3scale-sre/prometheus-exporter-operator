@@ -3,21 +3,20 @@
 <img src="img/prometheus-exporter-operator-logo.svg" height="150px" alt="Prometheus Exporter Operator"></img>
 
 [![test](https://github.com/3scale-sre/prometheus-exporter-operator/actions/workflows/test.yaml/badge.svg)](https://github.com/3scale-sre/prometheus-exporter-operator/actions/workflows/test.yaml)
-[![build](https://github.com/3scale-sre/prometheus-exporter-operator/actions/workflows/release.yaml/badge.svg)](https://github.com/3scale-sre/prometheus-exporter-operator/actions/workflows/release.yaml)
-[![catalog](https://github.com/3scale-sre/prometheus-exporter-operator/actions/workflows/release-catalog.yaml/badge.svg)](https://github.com/3scale-sre/prometheus-exporter-operator/actions/workflows/release-catalog.yaml)
+[![alpha-release](https://github.com/3scale-sre/prometheus-exporter-operator/actions/workflows/alpha-release.yaml/badge.svg)](https://github.com/3scale-sre/prometheus-exporter-operator/actions/workflows/alpha-release.yaml)
 [![release](https://badgen.net/github/release/3scale-sre/prometheus-exporter-operator)](https://github.com/3scale-sre/prometheus-exporter-operator/releases)
 [![license](https://badgen.net/github/license/3scale-sre/prometheus-exporter-operator)](https://github.com/3scale-sre/prometheus-exporter-operator/blob/main/LICENSE)
 
-A Kubernetes Operator based on the Operator SDK to centralize the setup of 3rd party prometheus exporters on **Kubernetes/OpenShift**, with a collection of grafana dashboards.
+A Kubernetes Operator built on controller-runtime and [basereconciler](https://github.com/3scale-sre/basereconciler) that centralizes the setup of 3rd party prometheus exporters on **Kubernetes/OpenShift**, with a collection of grafana dashboards.
 
-By just providing a few parameters like _dbHost_ or _dbPort_ (operator manage the container image, port, argument, command, volumes... and also prometheus `ServiceMonitor` and `GrafanaDashboard` k8s objects), you can setup different prometheus exporters to monitor:
+By just providing a few parameters like _dbHost_ or _dbPort_ — the operator manages the container image, port, arguments, volumes, and the prometheus `ServiceMonitor` and `GrafanaDashboard` objects — you can set up different prometheus exporters to monitor:
 
 - The **internals from different databases**
 - **HTTP/TCP endpoints** (availability, latency, SSL/TLS certificate expiration...)
 - Any available **cloudwatch metric from any AWS Service**
-- Sendgrid email statistics (delivered, bounces, errors. spam...)
+- Sendgrid email statistics (delivered, bounces, errors, spam...)
 
-Current prometheus exporters `types` supported, managed by same prometheus-exporter-operator:
+The prometheus exporter `type`s currently supported:
 
 - memcached
 - redis
@@ -37,7 +36,7 @@ The operator manages the lifecycle of the following objects:
 - ServiceMonitor (optional, one per CR)
 - GrafanaDashboard (optional, one per Namespace)
 
-> **NOTE** ><br /> Some exporters need some **extra objects to be previously manually created** in order to work (**manual objects names need to be specified on required CR fields**). This extra needed objects includes **Secrets (credentials) or Configmaps (configuration files) on specific formats**. Examples to help you create these extra objects are provided on [examples](examples/) directory for all exporter types.
+> **NOTE**<br /> Some exporters need **extra objects created beforehand** in order to work, and the names of those objects have to be set on the CR fields that reference them. They are **Secrets (credentials)** or **ConfigMaps (configuration files)** in a specific format; examples for every exporter type are provided in the [examples](examples/) directory.
 > <br /> ><br /> **If you modify the content of these extra needed objects (_Secrets_/_Configmaps_), exporters won't load them automatically, so you need to force a new pod creation by for example deleting the running pod.**
 
 ## Current status
@@ -46,8 +45,8 @@ Operator is available at [OperatorHub.io](https://operatorhub.io/operator/promet
 
 ## Requirements
 
-- [prometheus-operator](https://github.com/coreos/prometheus-operator) v0.17.0+
-- [grafana-operator](https://github.com/integr8ly/grafana-operator) v3.0.0+
+- [prometheus-operator](https://github.com/prometheus-operator/prometheus-operator) serving `monitoring.coreos.com/v1` `ServiceMonitor` (optional, for the `ServiceMonitor` object)
+- [grafana-operator](https://github.com/grafana/grafana-operator), v4 (`integreatly.org/v1alpha1`) or v5 (`grafana.integreatly.org/v1beta1`) (optional, for the `GrafanaDashboard` object)
 
 ## Documentation
 
@@ -62,10 +61,10 @@ Operator is available at [OperatorHub.io](https://operatorhub.io/operator/promet
 `GrafanaDashboards` management is included in the operator:
 
 - For each CR, a `GrafanaDashboard` (optional, enabled by default `grafanaDashboard.enabled: true`) is created, but actually operator manages a single dashboard type per Namespace (not per CR)
-- If you deploy for example different redis CRs, and you want to have the redis dashboard created, you need to enabled it on every redis CR with the same grafana-operator label selector (but actually, operator will just manage a single dashboard per Namespace shared accross all CRs from the same type)
-- You can deploy the prometheus-exporter-operator with different operator versions on different Namespaces, so operator will create separate dashboards per Namespace (they won't collision, that's why dashboard name includes the Namespace)
+- If you deploy several redis CRs and you want the redis dashboard, enable it on every redis CR with the same grafana-operator label selector. The operator manages a single dashboard per Namespace, shared across all CRs of that type.
+- Each Namespace gets its own set of dashboards, which is why the dashboard name includes the Namespace.
 - All grafana dashboards are preconfigured to use `CR_NAME` as the filter of all possible dashboards of every type (for example `staging-system-memcached`)
-- _In the future it is possible that `GrafanaDashboard` management get its own CRD separate from `PrometheusExporter` CRD (so you could have N PrometheusExporter CRs, and also an additonal single Dashboard CR per exporter type_
+- _In the future, `GrafanaDashboard` management may get its own CRD separate from `PrometheusExporter`, so you could have N exporter CRs plus an additional single dashboard CR per exporter type._
 
 ### Memcached example dashboard
 
@@ -109,7 +108,7 @@ Operator is available at [OperatorHub.io](https://operatorhub.io/operator/promet
 
 ## PrometheusRules
 
-`PrometheusRules` management is NOT included in the operator (at least by the moment), because it depends on:
+`PrometheusRules` management is NOT included in the operator, because it depends on:
 
 - What you need to monitor (maybe ones just need basic cpu/mem alerts, while others may be interested on specific alerts checking internals of a database)
 - Why you want to be paged (severity warning/critical, minutes duration before firing an alert...)
