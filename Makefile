@@ -1,8 +1,7 @@
-# Update this value when you upgrade the version of your project.
-# To re-generate a bundle for another specific version without changing the standard setup, you can:
-# - use the VERSION as arg of the bundle target (e.g make bundle VERSION=0.0.2)
-# - use environment variables to overwrite this value (e.g export VERSION=0.0.2)
-VERSION ?= 0.9.2
+# VERSION is the development-only identity used by local builds and generation.
+# The shared publisher supplies an explicit reserved VERSION for every release;
+# this default is never a release counter and must not be bumped on main.
+VERSION ?= 0.0.0-dev
 
 # CHANNELS define the bundle channels used in the bundle.
 # Add a new line here if you would like to change its default config. (E.g CHANNELS = "candidate,fast,stable")
@@ -53,7 +52,7 @@ CONTAINER_RUNTIME ?= docker
 CONTAINER_CTX = .
 CONTAINER_FILE = "Dockerfile"
 
-# Platforms built by the release targets
+# Platforms built by the multi-platform container targets
 PLATFORMS ?= linux/arm64,linux/amd64
 
 OS := $(shell uname -s | tr '[:upper:]' '[:lower:]')
@@ -127,9 +126,19 @@ build: generate fmt vet ## Build manager binary.
 run: manifests generate fmt vet ## Run a controller from your host.
 	go run ./cmd/main.go
 
+# MULTI-PLATFORM BUILD/PUSH
+# Note: the "classic" image store of the Docker Engine cannot push multi-platform
+# images; the release runners use the containerd image store.
+
 .PHONY: container-build
 container-build: ## Build the manager container image for the local platform.
 	${CONTAINER_RUNTIME} buildx build --load \
+		--tag $(IMG) --file $(CONTAINER_FILE) $(CONTAINER_CTX)
+
+.PHONY: container-buildx
+container-buildx: ## Build the manager container image for all platforms, without pushing it.
+	${CONTAINER_RUNTIME} buildx build \
+		--platform $(PLATFORMS) \
 		--tag $(IMG) --file $(CONTAINER_FILE) $(CONTAINER_CTX)
 
 .PHONY: container-push
@@ -137,6 +146,10 @@ container-push: ## Build and push the manager container image for all platforms.
 	${CONTAINER_RUNTIME} buildx build --push \
 		--platform $(PLATFORMS) \
 		--tag $(IMG) --file $(CONTAINER_FILE) $(CONTAINER_CTX)
+
+.PHONY: container-pushx
+container-pushx: ## Push the image built by container-buildx.
+	${CONTAINER_RUNTIME} push $(IMG)
 
 .PHONY: container-image
 container-image: ## Outputs the container image name and tag.
@@ -171,17 +184,19 @@ bundle: manifests generate kustomize operator-sdk ## Generate bundle manifests a
 	$(OPERATOR_SDK) bundle validate ./bundle
 
 .PHONY: bundle-build
-bundle-build: ## Build the bundle image.
-	$(MAKE) container-build \
-		IMG=$(BUNDLE_IMG) CONTAINER_FILE=$(BUNDLE_CONTAINER_FILE)
+bundle-build: ## Build the bundle image (single platform; it only carries manifests).
+	${CONTAINER_RUNTIME} build --tag $(BUNDLE_IMG) --file $(BUNDLE_CONTAINER_FILE) $(CONTAINER_CTX)
 
 .PHONY: bundle-push
 bundle-push: ## Push the bundle image.
-	$(MAKE) container-push \
-		IMG=$(BUNDLE_IMG) CONTAINER_FILE=$(BUNDLE_CONTAINER_FILE)
+	${CONTAINER_RUNTIME} push $(BUNDLE_IMG)
+
+.PHONY: bundle-validate
+bundle-validate: operator-sdk ## Validate the bundle (it must already exist in the registry).
+	$(OPERATOR_SDK) bundle validate ./bundle
 
 bundle-image: ## Outputs the bundle image name.
-	@$(MAKE) -s container-image IMG=$(BUNDLE_IMG)
+	@echo $(BUNDLE_IMG)
 
 ##@ Catalog
 
@@ -192,11 +207,12 @@ BUNDLE_IMGS ?= $(BUNDLE_IMG)
 # The image tag given to the resulting catalog image (e.g. make catalog-build CATALOG_IMG=example.com/operator-catalog:v0.2.0).
 CATALOG_IMG ?= $(IMAGE_TAG_BASE)-catalog:v$(VERSION)
 
-# The image contailer file for the catalog
-CATALOG_CONTAINER_FILE = "catalog/Dockerfile"
+# The image container file for the catalog. It lives in the source tree, while
+# the file based catalog it serves is restored from the "catalog" branch.
+CATALOG_CONTAINER_FILE := "catalog.Dockerfile"
 
 # The image docker context for the catalog
-CATALOG_CONTAINER_CTX = "catalog/"
+CATALOG_CONTAINER_CTX := "catalog/"
 
 # Default catalog base image to append bundles to
 CATALOG_BASE_IMG ?= $(IMAGE_TAG_BASE)-catalog:latest
@@ -204,73 +220,116 @@ CATALOG_BASE_IMG ?= $(IMAGE_TAG_BASE)-catalog:latest
 # Default catalog channel file
 CATALOG_CHANNEL_FILE ?= catalog/prometheus-exporter-operator/stable-channel.yaml
 
-# Set CATALOG_BASE_IMG to an existing catalog image tag to add $BUNDLE_IMGS to that image.
-ifneq ($(origin CATALOG_BASE_IMG), undefined)
-FROM_INDEX_OPT := --from-index $(CATALOG_BASE_IMG)
-endif
+# Catalog CSVs path
+CATALOG_OBJECTS_PATH := catalog/prometheus-exporter-operator/objects/prometheus-exporter-operator.v$(VERSION).clusterserviceversion.yaml
 
 .PHONY: catalog
-catalog: opm catalog-add-bundle catalog-validate  ## Update and validate the catalog with the current bundle.
+catalog: catalog-add-bundle catalog-validate ## Update and validate the catalog with the current bundle.
 
-catalog-render-bundle: opm # Render the current clusterserviceversion yaml from the bundle container into the catalog.
-	$(OPM) render $(BUNDLE_IMGS) -oyaml > catalog/prometheus-exporter-operator/objects/prometheus-exporter-operator.v$(VERSION).clusterserviceversion.yaml
+$(CATALOG_OBJECTS_PATH): opm # Render the current clusterserviceversion yaml from the bundle container into the catalog.
+	$(OPM) render $(BUNDLE_IMGS) -oyaml > $(CATALOG_OBJECTS_PATH)
 
-catalog-add-entry: # Adds a catalog entry if missing
-	grep -Eq 'name: prometheus-exporter-operator\.v$(VERSION)$$' $(CATALOG_CHANNEL_FILE) || \
-		$(YQ) -i '.entries += {"name": "prometheus-exporter-operator.v$(VERSION)","replaces":"$(shell $(YQ) '.entries[-1].name' $(CATALOG_CHANNEL_FILE))"}' $(CATALOG_CHANNEL_FILE)
+.PHONY: catalog-add-entry
+catalog-add-entry: yq # Adds a catalog entry if missing
+	@if ! grep -Eq 'name: prometheus-exporter-operator\.v$(VERSION)$$' $(CATALOG_CHANNEL_FILE); then \
+		prev=$$($(YQ) '.entries[-1].name' $(CATALOG_CHANNEL_FILE)); \
+		prev_version=$${prev#prometheus-exporter-operator.v}; \
+		NAME="prometheus-exporter-operator.v$(VERSION)" PREV="$$prev" \
+			$(YQ) -i '.entries += [{"name": strenv(NAME), "replaces": strenv(PREV)}]' $(CATALOG_CHANNEL_FILE); \
+		if ! echo '$(VERSION)' | grep -q alpha; then \
+			RANGE=">=$$prev_version <$(VERSION)" \
+				$(YQ) -i '.entries[-1].skipRange = strenv(RANGE)' $(CATALOG_CHANNEL_FILE); \
+		fi; \
+	fi
 
-catalog-add-bundle-to-alpha: opm catalog-render-bundle # Adds the alpha bundle to a file based catalog
-	$(MAKE) catalog-add-entry CATALOG_CHANNEL_FILE=catalog/prometheus-exporter-operator/alpha-channel.yaml
+.PHONY: catalog-add-bundle-to-alpha
+catalog-add-bundle-to-alpha: override CATALOG_CHANNEL_FILE=catalog/prometheus-exporter-operator/alpha-channel.yaml
+catalog-add-bundle-to-alpha: $(CATALOG_OBJECTS_PATH) catalog-add-entry # Adds the alpha bundle to a file based catalog
 
-catalog-add-bundle-to-stable: opm catalog-render-bundle catalog-add-bundle-to-alpha # Adds a bundle to a file based catalog
-	$(MAKE) catalog-add-entry CATALOG_CHANNEL_FILE=catalog/prometheus-exporter-operator/stable-channel.yaml
+.PHONY: catalog-add-bundle-to-stable
+catalog-add-bundle-to-stable: $(CATALOG_OBJECTS_PATH) catalog-add-bundle-to-alpha # Adds a bundle to a file based catalog
+	$(MAKE) catalog-add-entry
 
-catalog-add-bundle: opm catalog-render-bundle # Adds a bundle to a file based catalog
+.PHONY: catalog-add-bundle
+catalog-add-bundle: $(CATALOG_OBJECTS_PATH) # Adds a bundle to a file based catalog
 	if echo $(VERSION) | grep -q 'alpha'; \
 		then $(MAKE) catalog-add-bundle-to-alpha; \
 		else $(MAKE) catalog-add-bundle-to-stable; \
 	fi
 
-catalog-validate: opm # Validate the catalog files.
+.PHONY: catalog-validate
+catalog-validate: opm ## Validate the file based catalog.
 	$(OPM) validate catalog/prometheus-exporter-operator
 
-catalog-build: opm catalog-validate ## Build the catalog image.
-	$(MAKE) container-build \
+.PHONY: catalog-build
+catalog-build: opm catalog-validate ## Build the catalog image for all platforms.
+	$(MAKE) container-buildx \
 		IMG=$(CATALOG_IMG) CONTAINER_FILE=$(CATALOG_CONTAINER_FILE) CONTAINER_CTX=$(CATALOG_CONTAINER_CTX)
 
 .PHONY: catalog-push
-catalog-push: opm catalog-validate ## Push a catalog image.
-	$(MAKE) container-push \
-		IMG=$(CATALOG_IMG) CONTAINER_FILE=$(CATALOG_CONTAINER_FILE) CONTAINER_CTX=$(CATALOG_CONTAINER_CTX)
+catalog-push: opm catalog-validate ## Push the catalog image built by catalog-build.
+	$(MAKE) container-pushx IMG=$(CATALOG_IMG)
 
 catalog-image: ## Outputs the catalog image name.
 	@$(MAKE) -s container-image IMG=$(CATALOG_IMG)
 
-catalog-push-latest: ## Push the catalog with the `latest` image tag.
-	$(MAKE) container-push \
-		IMG=$(CATALOG_BASE_IMG) CONTAINER_FILE=$(CATALOG_CONTAINER_FILE) CONTAINER_CTX=$(CATALOG_CONTAINER_CTX)
-
 ##@ Release
 
-get-new-release:
-	@hack/new-release.sh v$(VERSION)
+# The shared publisher in 3scale-sre/release-workflows is the only writer of
+# versions, immutable artifacts and the catalog: it reserves a version, then
+# drives the release-* targets below in order. Do not bump VERSION by hand.
 
-prepare-release: ## Prepare bundle release files.
-	if echo $(VERSION) | grep -q 'alpha'; \
-		then $(MAKE) prepare-alpha-release; \
-		else $(MAKE) prepare-stable-release; \
+CHANNEL ?= alpha
+
+bump-release: ## Write the release name to the version package and to the Makefile
+	sed -i 's/^VERSION ?= .*/VERSION ?= $(VERSION)/' Makefile
+	sed -i 's/version string = "v\(.*\)"/version string = "v$(VERSION)"/g' internal/pkg/version/version.go
+
+.PHONY: prepare-alpha-release
+prepare-alpha-release: bump-release generate fmt vet manifests bundle ## Generates bundle manifests for alpha channel release
+	$(MAKE) bundle CHANNELS=alpha DEFAULT_CHANNEL=alpha
+
+.PHONY: prepare-stable-release
+prepare-stable-release: bump-release generate fmt vet manifests bundle ## Generates bundle manifests for stable channel release
+	$(MAKE) bundle CHANNELS=alpha,stable DEFAULT_CHANNEL=stable
+
+.PHONY: release-prepare
+release-prepare: ## Prepare and verify the explicitly reserved release version.
+	$(MAKE) verify-generated
+	$(MAKE) prepare-$(CHANNEL)-release
+	@grep -Fxq 'VERSION ?= $(VERSION)' Makefile
+	@grep -Fq 'version string = "v$(VERSION)"' internal/pkg/version/version.go
+
+.PHONY: release-check
+release-check: ## Run the checks before any release artifact is exposed.
+	$(MAKE) test
+	$(MAKE) test-e2e
+
+.PHONY: release-operator-build release-operator-push
+release-operator-build: container-buildx
+release-operator-push: container-pushx
+
+.PHONY: release-bundle
+release-bundle: ## Regenerate the bundle with the supplied immutable operator IMG.
+	@if [ "$(CHANNEL)" = stable ]; then \
+		$(MAKE) bundle CHANNELS=alpha,stable DEFAULT_CHANNEL=stable; \
+	else \
+		$(MAKE) bundle CHANNELS=alpha DEFAULT_CHANNEL=alpha; \
 	fi
 
-prepare-alpha-release: bundle ## Prepare alpha release.
+.PHONY: release-bundle-build release-bundle-push release-bundle-validate
+release-bundle-build: bundle-build
+release-bundle-push: bundle-push
+release-bundle-validate: bundle-validate
 
-prepare-stable-release: bundle ## Prepare stable release.
-	$(MAKE) bundle CHANNELS=alpha,stable DEFAULT_CHANNEL=alpha
+.PHONY: release-catalog
+release-catalog: ## Append the supplied immutable BUNDLE_IMGS to the restored catalog.
+	$(MAKE) catalog-add-bundle-to-$(CHANNEL)
+	$(MAKE) catalog-validate
 
-bundle-publish: prepare-release bundle-push ## Publish new bundle.
-
-catalog-publish: catalog-add-bundle catalog-push catalog-push-latest ## Build and push the catalog image.
-
-release-publish: container-push bundle-publish catalog-publish ## Publish a new release (operator, catalog and bundle).
+.PHONY: release-catalog-build release-catalog-push
+release-catalog-build: catalog-build
+release-catalog-push: catalog-push
 
 ##@ Testing
 

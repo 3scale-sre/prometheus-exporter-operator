@@ -18,3 +18,8 @@ tmp
 
 # test artifacts
 coverprofile.out
+
+# Generated release artifacts; durable copies live on the catalog branch.
+/bundle/
+/bundle.Dockerfile
+/catalog/

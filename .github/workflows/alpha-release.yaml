@@ -1,0 +1,26 @@
+name: alpha-release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # Every merge to main publishes an alpha and rolls it out to stg-saas, so a
+    # merged dependency bump here is a staging deployment.
+    if: >-
+      github.event.pull_request.merged == true &&
+      !contains(github.event.pull_request.labels.*.name, 'automated/release')
+    uses: 3scale-sre/release-workflows/.github/workflows/operator-release.yaml@de716379dadd9377c9dab5e7239dd1731124c0fc
+    with:
+      implementation_ref: de716379dadd9377c9dab5e7239dd1731124c0fc
+      package: prometheus-exporter-operator
+      mode: alpha
+    secrets:
+      BUMP_TOKEN: ${{ secrets.BUMP_TOKEN }}
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
