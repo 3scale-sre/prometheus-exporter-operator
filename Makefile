@@ -230,16 +230,18 @@ $(CATALOG_OBJECTS_PATH): opm # Render the current clusterserviceversion yaml fro
 	$(OPM) render $(BUNDLE_IMGS) -oyaml > $(CATALOG_OBJECTS_PATH)
 
 .PHONY: catalog-add-entry
+# Each channel is a contiguous replaces chain: every release replaces the previous
+# release of that channel, and stable releases are appended to both channels, so a
+# subscription that switches channel always has a path to follow. No skipRange is
+# added: a range lets OLM jump over intermediate releases, which are upgrade paths
+# nobody exercises, and one bounded by "<X.Y.Z" also matches X.Y.Z-alpha.N, which
+# makes the alphas mutually installable and wedges the subscription in a
+# replacement cycle. A missing link is repaired in the channel, not widened here.
 catalog-add-entry: yq # Adds a catalog entry if missing
 	@if ! grep -Eq 'name: prometheus-exporter-operator\.v$(VERSION)$$' $(CATALOG_CHANNEL_FILE); then \
 		prev=$$($(YQ) '.entries[-1].name' $(CATALOG_CHANNEL_FILE)); \
-		prev_version=$${prev#prometheus-exporter-operator.v}; \
 		NAME="prometheus-exporter-operator.v$(VERSION)" PREV="$$prev" \
 			$(YQ) -i '.entries += [{"name": strenv(NAME), "replaces": strenv(PREV)}]' $(CATALOG_CHANNEL_FILE); \
-		if ! echo '$(VERSION)' | grep -q alpha; then \
-			RANGE=">=$$prev_version <$(VERSION)" \
-				$(YQ) -i '.entries[-1].skipRange = strenv(RANGE)' $(CATALOG_CHANNEL_FILE); \
-		fi; \
 	fi
 
 .PHONY: catalog-add-bundle-to-alpha
