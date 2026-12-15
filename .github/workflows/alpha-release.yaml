@@ -15,12 +15,14 @@ jobs:
     if: >-
       github.event.pull_request.merged == true &&
       !contains(github.event.pull_request.labels.*.name, 'automated/release')
-    uses: 3scale-sre/release-workflows/.github/workflows/operator-release.yaml@6cdcac416bce6b6553e64b4bb40b7a630a96d741
+    uses: 3scale-sre/release-workflows/.github/workflows/operator-release.yaml@ff08d873eef68de5a53b9d84483d0a5034fff7fe
     with:
-      implementation_ref: 6cdcac416bce6b6553e64b4bb40b7a630a96d741
+      implementation_ref: ff08d873eef68de5a53b9d84483d0a5034fff7fe
       package: prometheus-exporter-operator
       mode: alpha
     secrets:
       BUMP_TOKEN: ${{ secrets.BUMP_TOKEN }}
       REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
       REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+      REGISTRY_REDHAT_USER: ${{ secrets.REGISTRY_REDHAT_USER }}
+      REGISTRY_REDHAT_PASSWORD: ${{ secrets.REGISTRY_REDHAT_PASSWORD }}
