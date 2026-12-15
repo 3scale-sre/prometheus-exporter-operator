@@ -56,6 +56,16 @@
       "catalog_base": "d0ac19433d61e3c290c188cc568e40ebe1bcf1cd",
       "worktree": "9a53b1bfe1111da039bbcafb46c3b07c084c3abf",
       "abandon_reason": "Superseded before artifact publication by main@437d576eea84dfac3e8abb0c38e70fca6bcdbcfa"
+    },
+    {
+      "version": "0.9.3-alpha.5",
+      "channel": "alpha",
+      "source": "437d576eea84dfac3e8abb0c38e70fca6bcdbcfa",
+      "request": "49672522316",
+      "phase": "reserved",
+      "digests": {},
+      "catalog_base": "05770ed991a1881500214ad27ae36f388520e37c",
+      "worktree": "12bda75754facc8abf784c10794feafc69b89288"
     }
   ],
   "baseline": "0.9.2"
