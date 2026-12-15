@@ -127,8 +127,47 @@ run: manifests generate fmt vet ## Run a controller from your host.
 	go run ./cmd/main.go
 
 # MULTI-PLATFORM BUILD/PUSH
-# Note: the "classic" image store of the Docker Engine cannot push multi-platform
-# images; the release runners use the containerd image store.
+#
+# The release runner's Docker Engine uses the classic image store, which cannot hold a
+# multi-platform image at all: `docker buildx build --platform a,b` fails there with
+# "Multi-platform build is not supported for the docker driver". The operator release lane
+# authenticates with podman (redhat-actions/podman-login) as well, so the multi-platform
+# targets build and push podman manifests - the same mechanism the marin3r and
+# saas-operator makefiles use. Single-platform targets keep CONTAINER_RUNTIME.
+CONTAINER_TOOL ?= podman
+
+# container-build-multiplatform builds one multi-platform manifest.
+# $1 - image tag, $2 - container tool (docker/podman), $3 - dockerfile path,
+# $4 - build context path, $5 - platforms
+define container-build-multiplatform
+@{\
+set -e; \
+echo "Building $1 for $5 using $2"; \
+if [ "$2" = "docker" ]; then \
+	docker buildx build --platform $5 -f $3 --tag $1 $4; \
+elif [ "$2" = "podman" ]; then \
+	podman build --platform $5 -f $3 --manifest $1 $4; \
+else \
+	echo "unknown container tool $2"; exit -1; \
+fi \
+}
+endef
+
+# container-push-multiplatform pushes the manifest built above.
+# $1 - image tag, $2 - container tool
+define container-push-multiplatform
+@{\
+set -e; \
+echo "Pushing $1 using $2"; \
+if [ "$2" = "docker" ]; then \
+	docker push $1; \
+elif [ "$2" = "podman" ]; then \
+	podman manifest push --all $1; \
+else \
+	echo "unknown container tool $2"; exit -1; \
+fi \
+}
+endef
 
 .PHONY: container-build
 container-build: ## Build the manager container image for the local platform.
@@ -136,20 +175,17 @@ container-build: ## Build the manager container image for the local platform.
 		--tag $(IMG) --file $(CONTAINER_FILE) $(CONTAINER_CTX)
 
 .PHONY: container-buildx
-container-buildx: ## Build the manager container image for all platforms, without pushing it.
-	${CONTAINER_RUNTIME} buildx build \
-		--platform $(PLATFORMS) \
-		--tag $(IMG) --file $(CONTAINER_FILE) $(CONTAINER_CTX)
+container-buildx: ## Build the manager image for every platform as one local manifest.
+	$(call container-build-multiplatform,$(IMG),$(CONTAINER_TOOL),$(CONTAINER_FILE),$(CONTAINER_CTX),$(PLATFORMS))
 
 .PHONY: container-push
-container-push: ## Build and push the manager container image for all platforms.
-	${CONTAINER_RUNTIME} buildx build --push \
-		--platform $(PLATFORMS) \
-		--tag $(IMG) --file $(CONTAINER_FILE) $(CONTAINER_CTX)
+container-push: ## Build and push the manager image for all platforms.
+	$(MAKE) container-buildx
+	$(MAKE) container-pushx
 
 .PHONY: container-pushx
-container-pushx: ## Push the image built by container-buildx.
-	${CONTAINER_RUNTIME} push $(IMG)
+container-pushx: ## Push the manifest built by container-buildx.
+	$(call container-push-multiplatform,$(IMG),$(CONTAINER_TOOL))
 
 .PHONY: container-image
 container-image: ## Outputs the container image name and tag.
