@@ -1,0 +1,30 @@
+# Base-image updates for the manager and the OLM catalog only. Go modules are
+# bumped deliberately, not here.
+version: 2
+
+# catalog.Dockerfile serves the OLM catalog; Dockerfile builds the manager.
+#
+# The Red Hat registry needs credentials even for reads. The pair below is a registry
+# service account, published only to the operator repositories.
+registries:
+  redhat:
+    type: docker-registry
+    url: https://registry.redhat.io
+    username: ${{secrets.REGISTRY_REDHAT_USER}}
+    password: ${{secrets.REGISTRY_REDHAT_PASSWORD}}
+
+updates:
+
+  - package-ecosystem: docker
+    directory: "/"
+    registries: ["redhat"]
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    # A minor tag is a runtime or distro jump (golang:1.26 -> 1.27, a registry stream or
+    # a Red Hat z-stream) and a deliberate change, not a bump. Patches and same-tag
+    # digest refreshes flow.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
