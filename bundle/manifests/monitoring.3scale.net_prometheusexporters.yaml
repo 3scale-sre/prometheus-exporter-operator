@@ -1,0 +1,323 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.18.0
+  creationTimestamp: null
+  name: prometheusexporters.monitoring.3scale.net
+spec:
+  group: monitoring.3scale.net
+  names:
+    kind: PrometheusExporter
+    listKind: PrometheusExporterList
+    plural: prometheusexporters
+    singular: prometheusexporter
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: PrometheusExporter is the Schema for the prometheusexporters
+          API
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: PrometheusExporterSpec defines the desired state of PrometheusExporter.
+            properties:
+              awsCredentialsSecretName:
+                description: Secret name containing AWS IAM credentials
+                type: string
+              configurationConfigmapName:
+                description: ConfigMap name containing the exporter config.yml
+                type: string
+              configurationSecretName:
+                description: |-
+                  Optional Secret name containing the exporter config.yml. Replaces
+                  configurationConfigmapName when set.
+                type: string
+              dbCheckKeys:
+                description: Optional redis specific keys to check
+                type: string
+              dbConnectionStringSecretName:
+                description: Secret name containing the connection string definition
+                  (DATA_SOURCE_NAME)
+                type: string
+              dbHost:
+                description: Database host (could be a k8s service or any internal/external
+                  DNS endpoint)
+                type: string
+              dbPort:
+                description: Database port
+                format: int32
+                type: integer
+              extraLabel:
+                description: Additional label added to every generated object
+                properties:
+                  key:
+                    description: Add extra label key to all created resources
+                    type: string
+                  value:
+                    description: Add extra label value to all created resources
+                    type: string
+                type: object
+              grafanaDashboard:
+                description: GrafanaDashboard configuration
+                properties:
+                  apiVersion:
+                    description: GrafanaDashboard custom resource apiVersion
+                    enum:
+                    - v1alpha1
+                    - v1beta1
+                    type: string
+                  enabled:
+                    description: Create (true) or not (false) GrafanaDashboard object
+                    type: boolean
+                  label:
+                    description: Grafana operator discovery label
+                    properties:
+                      key:
+                        description: Label key used by grafana-operator for dashboard
+                          discovery
+                        type: string
+                      value:
+                        description: Label value used by grafana-operator for dashboard
+                          discovery
+                        type: string
+                    type: object
+                type: object
+              image:
+                description: Prometheus exporter image override
+                properties:
+                  name:
+                    description: Prometheus exporter image name
+                    type: string
+                  version:
+                    description: Prometheus exporter image tag version
+                    type: string
+                type: object
+              livenessProbe:
+                description: Liveness probe override
+                properties:
+                  failureThreshold:
+                    description: Minimum consecutive failures for the probe to be
+                      considered failed after having succeeded
+                    format: int32
+                    type: integer
+                  periodSeconds:
+                    description: How often (in seconds) to perform the probe
+                    format: int32
+                    type: integer
+                  successThreshold:
+                    description: Minimum consecutive successes for the probe to be
+                      considered successful after having failed
+                    format: int32
+                    type: integer
+                  timeoutSeconds:
+                    description: Number of seconds after which the probe times out
+                    format: int32
+                    type: integer
+                type: object
+              logLevel:
+                description: Log level of the exporter (debug/info)
+                enum:
+                - info
+                - debug
+                type: string
+              nodeSelector:
+                additionalProperties:
+                  type: string
+                description: Map of nodeSelector key-value pairs
+                type: object
+              port:
+                description: Prometheus exporter metrics port
+                format: int32
+                type: integer
+              probeTargetLabel:
+                description: |-
+                  Prometheus label used to distinguish among monitored targets on the
+                  grafana dashboard
+                type: string
+              readinessProbe:
+                description: Readiness probe override
+                properties:
+                  failureThreshold:
+                    description: Minimum consecutive failures for the probe to be
+                      considered failed after having succeeded
+                    format: int32
+                    type: integer
+                  periodSeconds:
+                    description: How often (in seconds) to perform the probe
+                    format: int32
+                    type: integer
+                  successThreshold:
+                    description: Minimum consecutive successes for the probe to be
+                      considered successful after having failed
+                    format: int32
+                    type: integer
+                  timeoutSeconds:
+                    description: Number of seconds after which the probe times out
+                    format: int32
+                    type: integer
+                type: object
+              resources:
+                description: Override resource requests and limits
+                properties:
+                  claims:
+                    description: |-
+                      Claims lists the names of resources, defined in spec.resourceClaims,
+                      that are used by this container.
+
+                      This is an alpha field and requires enabling the
+                      DynamicResourceAllocation feature gate.
+
+                      This field is immutable. It can only be set for containers.
+                    items:
+                      description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                      properties:
+                        name:
+                          description: |-
+                            Name must match the name of one entry in pod.spec.resourceClaims of
+                            the Pod where this field is used. It makes that resource available
+                            inside a container.
+                          type: string
+                        request:
+                          description: |-
+                            Request is the name chosen for a request in the referenced claim.
+                            If empty, everything from the claim is made available, otherwise
+                            only the result of this request.
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  limits:
+                    additionalProperties:
+                      anyOf:
+                      - type: integer
+                      - type: string
+                      pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                      x-kubernetes-int-or-string: true
+                    description: |-
+                      Limits describes the maximum amount of compute resources allowed.
+                      More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                    type: object
+                  requests:
+                    additionalProperties:
+                      anyOf:
+                      - type: integer
+                      - type: string
+                      pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                      x-kubernetes-int-or-string: true
+                    description: |-
+                      Requests describes the minimum amount of compute resources required.
+                      If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                      otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                      More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                    type: object
+                type: object
+              sendgridAccumulatedMetrics:
+                description: Monthly accumulated metrics (true) instead of daily metrics
+                  (false)
+                type: boolean
+              sendgridCredentialsSecretName:
+                description: Secret name containing Sendgrid username/apikey
+                type: string
+              sendgridLocation:
+                description: Time zone (empty means UTC)
+                type: string
+              sendgridTimeOffset:
+                description: Offset in seconds from UTC (needed along with location)
+                format: int32
+                type: integer
+              serviceMonitor:
+                description: ServiceMonitor configuration
+                properties:
+                  enabled:
+                    description: Create (true) or not (false) ServiceMonitor object
+                    type: boolean
+                  interval:
+                    description: Prometheus scrape interval (example 30s)
+                    type: string
+                type: object
+              tolerations:
+                description: Taints and Tolerations
+                items:
+                  description: |-
+                    The pod this Toleration is attached to tolerates any taint that matches
+                    the triple <key,value,effect> using the matching operator <operator>.
+                  properties:
+                    effect:
+                      description: |-
+                        Effect indicates the taint effect to match. Empty means match all taint effects.
+                        When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
+                      type: string
+                    key:
+                      description: |-
+                        Key is the taint key that the toleration applies to. Empty means match all taint keys.
+                        If the key is empty, operator must be Exists; this combination means to match all values and all keys.
+                      type: string
+                    operator:
+                      description: |-
+                        Operator represents a key's relationship to the value.
+                        Valid operators are Exists and Equal. Defaults to Equal.
+                        Exists is equivalent to wildcard for value, so that a pod can
+                        tolerate all taints of a particular category.
+                      type: string
+                    tolerationSeconds:
+                      description: |-
+                        TolerationSeconds represents the period of time the toleration (which must be
+                        of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
+                        it is not set, which means tolerate the taint forever (do not evict). Zero and
+                        negative values will be treated as 0 (evict immediately) by the system.
+                      format: int64
+                      type: integer
+                    value:
+                      description: |-
+                        Value is the taint value the toleration matches to.
+                        If the operator is Exists, the value should be empty, otherwise just a regular string.
+                      type: string
+                  type: object
+                type: array
+              type:
+                description: |-
+                  Supported prometheus-exporter types: memcached, redis, mysql, postgresql,
+                  sphinx, es, cloudwatch, probe, sendgrid, manticore
+                type: string
+            required:
+            - type
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            description: PrometheusExporterStatus defines the observed state of PrometheusExporter.
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+status:
+  acceptedNames:
+    kind: ""
+    plural: ""
+  conditions: null
+  storedVersions: null
