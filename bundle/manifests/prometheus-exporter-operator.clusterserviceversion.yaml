@@ -27,7 +27,7 @@ metadata:
     categories: Monitoring
     certified: "false"
     containerImage: quay.io/3scale-sre/prometheus-exporter-operator
-    createdAt: "2026-12-18T17:40:10Z"
+    createdAt: "2026-12-18T17:49:30Z"
     description: Operator to setup 3rd party prometheus exporters, with a collection
       of grafana dashboards
     operators.operatorframework.io/builder: operator-sdk-v1.39.0
@@ -129,7 +129,7 @@ spec:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.annotations['olm.targetNamespaces']
-                image: quay.io/3scale-sre/prometheus-exporter-operator:v0.9.3-alpha.6
+                image: quay.io/3scale-sre/prometheus-exporter-operator@sha256:9d0d1d466a3079075fddd5f98550dfe1f5bc39ede9db78067c797892ecb2cd25
                 livenessProbe:
                   httpGet:
                     path: /healthz
