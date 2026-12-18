@@ -92,12 +92,12 @@
       "channel": "stable",
       "source": "85186b9a1fc4ddbeb45babe3f989d58b0cda06f4",
       "request": "50377724762",
-      "phase": "operator",
+      "phase": "bundle-prepared",
       "digests": {
         "operator": "sha256:6dd41a304310471a32b99a670a818bff623dee2c3c31230b9ada89f82cfc98ae"
       },
       "catalog_base": "c6234c3d0dcf6f0107c0e59da692d4079e5464c1",
-      "worktree": "a5bcc87a24cbf78eb826ff9202cb5cdf2d2b5dab"
+      "worktree": "02903a89d474796bc069ac41ef9325e9f44c3d1e"
     }
   ],
   "baseline": "0.9.2"
