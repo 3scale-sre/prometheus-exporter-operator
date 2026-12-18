@@ -92,10 +92,10 @@
       "channel": "stable",
       "source": "85186b9a1fc4ddbeb45babe3f989d58b0cda06f4",
       "request": "50377724762",
-      "phase": "reserved",
+      "phase": "prepared",
       "digests": {},
       "catalog_base": "c6234c3d0dcf6f0107c0e59da692d4079e5464c1",
-      "worktree": "325e37aa5f145f1cbfdfb879725be3d8884390ec"
+      "worktree": "a5bcc87a24cbf78eb826ff9202cb5cdf2d2b5dab"
     }
   ],
   "baseline": "0.9.2"
