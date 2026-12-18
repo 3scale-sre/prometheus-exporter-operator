@@ -35,6 +35,9 @@ entries:
     replaces: prometheus-exporter-operator.v0.9.3-alpha.3
   - name: prometheus-exporter-operator.v0.9.3-alpha.6
     replaces: prometheus-exporter-operator.v0.9.3-alpha.5
+  - name: prometheus-exporter-operator.v0.10.0
+    replaces: prometheus-exporter-operator.v0.9.3-alpha.6
+    skipRange: '>=0.9.3-alpha.6 <0.10.0'
 name: alpha
 package: prometheus-exporter-operator
 schema: olm.channel
