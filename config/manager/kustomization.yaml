@@ -6,6 +6,6 @@ generatorOptions:
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 images:
-- name: controller
+- digest: sha256:584d67a0d62a78dba0d2dc20f4dab0be8135833663be2a0d244eccaf77ff5d07
+  name: controller
   newName: quay.io/3scale-sre/prometheus-exporter-operator
-  newTag: v0.10.1
