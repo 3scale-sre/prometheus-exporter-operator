@@ -304,7 +304,10 @@
             }
           ],
           "min": 0,
-          "max": 100
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
       },
