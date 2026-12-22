@@ -122,7 +122,7 @@
       "channel": "stable",
       "source": "cfcdbec6747269fb524a37e0f281075da7002c5f",
       "request": "51038485760",
-      "phase": "catalog",
+      "phase": "published",
       "digests": {
         "operator": "sha256:584d67a0d62a78dba0d2dc20f4dab0be8135833663be2a0d244eccaf77ff5d07",
         "bundle": "sha256:11be8459d4f896774ac54c968a5b9517e7c8334e39d625740b6121867585eec0",
