@@ -122,8 +122,10 @@
       "channel": "stable",
       "source": "cfcdbec6747269fb524a37e0f281075da7002c5f",
       "request": "51038485760",
-      "phase": "prepared",
-      "digests": {},
+      "phase": "operator",
+      "digests": {
+        "operator": "sha256:584d67a0d62a78dba0d2dc20f4dab0be8135833663be2a0d244eccaf77ff5d07"
+      },
       "catalog_base": "ba1de498e84dcd224fe95bb947cbfae625173926",
       "worktree": "aed120d208272fdf13685fc80c6ff7518cd29654"
     }
