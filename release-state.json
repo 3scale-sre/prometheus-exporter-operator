@@ -107,8 +107,10 @@
       "channel": "alpha",
       "source": "cfcdbec6747269fb524a37e0f281075da7002c5f",
       "request": "51034773803",
-      "phase": "prepared",
-      "digests": {},
+      "phase": "operator",
+      "digests": {
+        "operator": "sha256:789d2679a542fe02de3f86aa272fa5f98f07b400a2d8db66a3e816a271aa2ed9"
+      },
       "catalog_base": "739818c88e4d0753018853d4bb1366c8fe824be3",
       "worktree": "e08b2efb7c5087556f21d02d6150b1d7be7e78bb"
     }
